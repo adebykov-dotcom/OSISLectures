@@ -1,0 +1,873 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Лекция 3. Операционные системы и среды</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: blueprint-like lecture reader. Hero with live network graph, sticky section index at left, wide sections with outlined numerals and diagrams. */
+:root{
+  --bg:#EBF0F7; --surface:#FFFFFF; --surface-2:#F4F7FC; --ink:#0D1630; --muted:#56627E; --line:#CFD7E6;
+  --signal:#078F83; --signal-soft:#D5F1EE; --packet:#E2580B; --packet-soft:#FDE6D8; --deep:#0D1630; --on-deep:#EAF0FF;
+  --f-display:'Unbounded','Onest',system-ui,sans-serif; --f-body:'Onest',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- HERO ---------- */
+.hero{position:relative;background:var(--deep);color:var(--on-deep);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 90% at 20% 40%,rgba(5,10,22,.88) 0%,rgba(5,10,22,.55) 55%,rgba(5,10,22,.15) 100%)}
+.hero .wrap{padding-block:clamp(56px,10vw,120px) clamp(48px,8vw,90px)}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6FE8D8}
+.tag i{width:9px;height:9px;border-radius:50%;background:#6FE8D8;box-shadow:0 0 0 0 rgba(111,232,216,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(111,232,216,0)}100%{box-shadow:0 0 0 0 rgba(111,232,216,0)}}
+.hero h1{font-size:clamp(2.1rem,6.4vw,4.9rem);font-weight:800;margin:.5em 0 .4em;max-width:15ch}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,#6FE8D8,#FFB366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(1.05rem,2vw,1.3rem);max-width:46ch;color:#BCC8E4}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.meta span{font-family:var(--f-mono);font-size:13px;padding:7px 14px;border:1px solid rgba(180,200,255,.28);border-radius:999px;color:#D5DEF5;background:rgba(10,18,40,.5);backdrop-filter:blur(6px)}
+
+/* ---------- LAYOUT ---------- */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 40px}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}
+.toc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:14px}
+.toc a{display:flex;gap:12px;align-items:baseline;padding:9px 0 9px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.35;transition:.2s}
+.toc a span{font-family:var(--f-mono);font-size:12px}
+.toc a:hover{color:var(--ink)}
+.toc a.on{border-color:var(--signal);color:var(--ink);font-weight:600}
+.toc a:focus-visible,.chip:focus-visible,summary:focus-visible,.ringcard:focus-visible{outline:3px solid var(--packet);outline-offset:3px;border-radius:6px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:20;background:linear-gradient(90deg,var(--signal),var(--packet));transform-origin:left;transform:scaleX(0)}
+
+/* ---------- SECTIONS ---------- */
+section.sec{padding-block:0 84px;scroll-margin-top:24px}
+.sh{display:flex;align-items:flex-end;gap:22px;margin-bottom:34px;flex-wrap:wrap}
+.num{font-family:var(--f-display);font-weight:800;font-size:clamp(4.2rem,11vw,7.6rem);line-height:.8;color:transparent;-webkit-text-stroke:2px var(--signal);opacity:.9}
+.sh h2{font-size:clamp(1.55rem,3.6vw,2.5rem);font-weight:600;flex:1;min-width:min(100%,260px);padding-bottom:.1em}
+.sh .k{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--packet);font-weight:500;margin-bottom:.8em}
+.def{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(24px,4vw,40px);position:relative;overflow:hidden}
+.def::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(111,232,216,.35);box-shadow:0 0 0 30px rgba(111,232,216,.06),0 0 0 62px rgba(111,232,216,.04)}
+.def p{font-size:clamp(1.12rem,2.2vw,1.45rem);line-height:1.5;margin:0;max-width:34em;position:relative}
+.def p b{color:#6FE8D8;font-weight:500}
+.say{margin:26px 0 0;padding-left:20px;border-left:3px solid var(--packet);font-size:1.12rem}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:26px 0 8px}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;gap:14px;align-items:flex-start}
+.ex svg{flex:none;width:34px;height:34px}
+.ex p{margin:0;font-size:15.5px;line-height:1.45}
+h3.sub{font-size:1.05rem;font-weight:600;margin:42px 0 18px;display:flex;align-items:center;gap:12px}
+h3.sub::after{content:"";height:1px;flex:1;background:var(--line)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;counter-reset:t;padding:0;list-style:none;margin:0}
+.tasks li{counter-increment:t;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 20px 20px 20px;font-weight:500;position:relative;transition:transform .2s,border-color .2s}
+.tasks li::before{content:"";display:block;width:34px;height:4px;border-radius:2px;background:var(--signal);margin-bottom:14px}
+.tasks li:hover{transform:translateY(-3px);border-color:var(--signal)}
+
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,3vw,28px);margin:28px 0}
+.fig svg{display:block;width:100%;height:auto}
+.fig figcaption{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:14px;letter-spacing:.02em}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0}
+.panel{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.panel h4{margin:0 0 .6em;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+.panel.bad h4{color:var(--packet)} .panel.good{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 70%)} .panel.good h4{color:var(--signal)}
+.panel p{margin:0;font-size:16px}
+.callout{display:flex;gap:18px;align-items:center;background:var(--packet-soft);border-radius:var(--r);padding:22px 26px;margin-top:26px}
+.callout svg{flex:none;width:54px;height:54px}
+.callout p{margin:0;font-size:1.08rem}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.pill{font-size:15px;padding:9px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);display:inline-flex;gap:9px;align-items:center}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--signal)}
+.note{background:var(--surface-2);border:1px dashed var(--line);border-radius:14px;padding:16px 20px;font-size:15.5px;margin:22px 0 0}
+.note b{font-family:var(--f-mono);font-weight:500;color:var(--signal)}
+
+/* device cards */
+.devs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.dev{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:26px;display:flex;flex-direction:column;gap:6px}
+.dev .ic{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;margin-bottom:10px;background:var(--signal-soft)}
+.dev.r .ic{background:var(--packet-soft)}
+.dev h4{margin:0;font-family:var(--f-display);font-size:1.25rem;font-weight:600}
+.dev h4 small{display:block;font-family:var(--f-mono);font-weight:400;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.dev p{margin:.6em 0 0;font-size:16px}
+.dev .eg{margin-top:auto;padding-top:14px;font-size:14.5px;color:var(--muted);border-top:1px solid var(--line)}
+.dev p:first-of-type{margin-top:.9em}
+
+/* rings */
+.rings{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:34px;align-items:center}
+.ringsvg{width:100%;height:auto;display:block;max-width:440px;margin-inline:auto}
+.ringsvg .rg{cursor:pointer}
+.ringsvg .rg circle{fill:var(--surface);stroke:var(--line);stroke-width:1.5;transition:.25s}
+.ringsvg .rg text{fill:var(--muted);font-family:var(--f-mono);font-size:15px;font-weight:500;text-anchor:middle;transition:.25s;pointer-events:none}
+.ringsvg .rg.on circle{fill:var(--signal-soft);stroke:var(--signal);stroke-width:2.5}
+.ringsvg .rg.on text{fill:var(--ink)}
+.rlist{display:grid;gap:10px}
+.ringcard{text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:62px 1fr;gap:16px;align-items:start;transition:.2s}
+.ringcard .a{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--muted);padding-top:2px;transition:.2s}
+.ringcard strong{display:block;font-weight:600;font-size:15.5px}
+.ringcard span.d{display:block;font-size:14.5px;line-height:1.5;color:var(--muted);margin-top:3px}
+.ringcard.on{border-color:var(--signal);background:var(--signal-soft);transform:translateX(6px)}
+.ringcard.on .a{color:var(--signal)}
+.ringcard.on span.d{color:var(--ink)}
+.scale{display:flex;align-items:center;gap:12px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:18px;letter-spacing:.04em}
+.scale i{flex:1;height:2px;background:linear-gradient(90deg,var(--signal),var(--packet));position:relative;border-radius:2px}
+
+/* protocols */
+.map{display:grid;grid-template-columns:1fr auto 1fr;gap:10px 18px;align-items:stretch;margin:28px 0}
+.map .h{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.map .h.r{color:var(--signal)}
+.map .l,.map .r{padding:14px 18px;border-radius:14px;font-size:15.5px;display:flex;align-items:center}
+.map .l{background:var(--surface);border:1px solid var(--line)}
+.map .r{background:var(--signal-soft);border:1px solid var(--signal)}
+.map .arr{display:grid;place-items:center;color:var(--signal);font-family:var(--f-mono)}
+.chip{font:inherit;cursor:pointer;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 18px;font-family:var(--f-mono);font-size:15px;font-weight:500;transition:.2s}
+.chip:hover{border-color:var(--signal)}
+.chip[aria-pressed="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.pdesc{margin-top:16px;background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:22px 26px;min-height:92px;display:flex;gap:18px;align-items:center}
+.pdesc b{font-family:var(--f-display);font-size:1.5rem;color:#6FE8D8;font-weight:600}
+.pdesc p{margin:0;font-size:16px;color:#D1DBF2}
+
+/* summary */
+.sum{background:var(--deep);color:var(--on-deep);border-radius:28px;padding:clamp(26px,5vw,56px);position:relative;overflow:hidden}
+.sum h2{font-size:clamp(1.5rem,3.4vw,2.3rem);margin-bottom:26px}
+.sum ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.sum li{padding:18px 20px;border:1px solid rgba(160,185,255,.25);border-radius:16px;background:rgba(255,255,255,.04);font-size:15.5px;line-height:1.5}
+.sum li b{display:block;font-family:var(--f-mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#6FE8D8;margin-bottom:6px}
+.qs{margin-top:34px;display:grid;gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 20px;transition:.2s}
+details[open]{border-color:var(--signal)}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-mono);font-size:22px;color:var(--signal);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding-bottom:18px;margin:0;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;padding-block:10px 56px}
+
+/* svg shared */
+svg .ln{stroke:var(--line);stroke-width:2;fill:none}
+svg .ink{stroke:var(--ink);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .sig{stroke:var(--signal);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .pk{fill:var(--packet)}
+svg .box{fill:var(--surface-2);stroke:var(--ink);stroke-width:2}
+svg text{font-family:var(--f-mono);font-size:13px;fill:var(--muted)}
+svg text.t{fill:var(--ink);font-weight:500}
+.flow{stroke:var(--signal);stroke-width:2.5;fill:none;stroke-dasharray:6 8;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+
+@media (max-width:1000px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .toc{display:none}
+}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .duo,.devs,.rings{grid-template-columns:minmax(0,1fr)}
+  .map{grid-template-columns:minmax(0,1fr)}
+  .map .arr{transform:rotate(90deg);height:12px}
+  .map .h{display:none}
+  .callout{flex-direction:column;align-items:flex-start}
+  .num{-webkit-text-stroke-width:1.5px}
+  section.sec{padding-bottom:60px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* ===== lecture 2 additions ===== */
+.hero h1{max-width:18ch}
+.hero h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:clamp(1rem,2.2vw,1.35rem);letter-spacing:0;color:#BCC8E4;margin-top:.9em;line-height:1.4;max-width:34em}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.mcard .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:10px}
+.mcard h4{margin:0 0 .5em;font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.mcard p{margin:0;font-size:16px}
+.mcard.t{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 75%)}
+.mcard.t .k2{color:var(--signal)}
+.q{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--packet);border-radius:14px;padding:18px 22px;font-size:1.08rem;margin:22px 0}
+
+/* steps chain */
+.chain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0}
+.chain .st{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;position:relative}
+.chain .st b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);font-weight:500;display:block;margin-bottom:8px}
+.chain .st h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.chain .st p{margin:0;font-size:15px;color:var(--muted)}
+.chain .st::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);z-index:2;font-family:var(--f-mono);color:var(--muted);background:var(--bg);width:12px;text-align:center}
+.chain .st:last-child::after{display:none}
+.lyr,.chain .st,.pdu-pill,.lg i{--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.rules{display:grid;gap:10px;padding:0;margin:20px 0;list-style:none}
+.rules li{display:flex;gap:14px;padding:14px 18px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;font-size:16px}
+.rules li::before{content:"";flex:none;width:9px;height:9px;margin-top:.55em;border-radius:50%;background:var(--signal)}
+
+/* OSI explorer */
+.osi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:start}
+.lyrs{display:grid;gap:8px}
+.lyr{font:inherit;color:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:13px 16px;transition:.2s}
+.lyr .n{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--c)}
+.lyr .nm{font-weight:600;font-size:16px;line-height:1.25}
+.lyr .pd{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.lyr:hover{border-color:var(--c)}
+.lyr[aria-selected="true"]{background:color-mix(in srgb,var(--c) 13%,var(--surface));border-color:var(--c);transform:translateX(8px)}
+.lyr:focus-visible{outline:3px solid var(--packet);outline-offset:3px}
+.detail{position:sticky;top:calc(20px + env(safe-area-inset-top,0px));background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:28px;overflow:hidden;min-height:340px}
+.detail::before{content:attr(data-n);position:absolute;right:-6px;top:-30px;font-family:var(--f-display);font-weight:800;font-size:11rem;line-height:1;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--dc,#6FE8D8) 55%,transparent);opacity:.7;pointer-events:none}
+.detail .eyebrow{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dc,#6FE8D8);position:relative}
+.detail h3{font-size:1.7rem;font-weight:600;margin:.35em 0 .5em;position:relative}
+.detail p{color:#CBD6EE;position:relative;font-size:16px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;margin-top:18px;position:relative;align-items:baseline}
+.dl dt{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8FA0C6}
+.dl dd{margin:0;font-size:15.5px}
+.tg{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:3px 10px;margin:0 6px 6px 0;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(160,185,255,.25);color:#E8EEFF}
+.tg.pd{background:color-mix(in srgb,var(--dc,#6FE8D8) 22%,transparent);border-color:var(--dc,#6FE8D8)}
+.hint{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:14px}
+
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:26px 0}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th{font-family:var(--f-mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:var(--muted);padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--f-display);font-weight:800;color:var(--c,var(--signal))}
+td.mono{font-family:var(--f-mono);font-size:13.5px}
+td.p{font-weight:600}
+
+/* mapping */
+.mapg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(7,auto);gap:8px 22px;margin:26px 0;max-width:720px}
+.mapg .h{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;grid-row:auto}
+.mapg .o,.mapg .tc{border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:600;font-size:15.5px}
+.mapg .o{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.mapg .o b{font-family:var(--f-display);color:var(--c);font-weight:800}
+.mapg .tc{background:var(--signal-soft);border:1px solid var(--signal);justify-content:space-between}
+.mapg .tc small{font-family:var(--f-mono);font-weight:400;font-size:12px;color:var(--muted)}
+.mapg .tc.dash{background:transparent;border-style:dashed}
+
+/* encapsulation */
+.encbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:26px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:space-between;margin-bottom:26px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;border:0;color:var(--muted);background:transparent;border-radius:9px;padding:8px 16px;transition:.2s}
+.seg button[aria-pressed="true"]{background:var(--deep);color:#6FE8D8}
+.seg button:focus-visible,.dots button:focus-visible,.tab:focus-visible,.nav button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.dots{display:flex;gap:8px;align-items:center}
+.dots button{font:inherit;font-family:var(--f-mono);font-size:13px;cursor:pointer;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);transition:.2s}
+.dots button[aria-pressed="true"]{background:var(--packet);border-color:var(--packet);color:#fff;transform:scale(1.12)}
+.stage{min-height:190px;display:grid;place-items:center;overflow-x:auto;padding:8px 4px}
+.e{display:flex;align-items:stretch;gap:6px;padding:8px;border:2px solid var(--ec);border-radius:14px;background:color-mix(in srgb,var(--ec) 8%,transparent);transition:.35s}
+.e:not(.on){border-color:transparent;padding:0;gap:0;background:none}
+.e:not(.on)>.part{display:none}
+.e2{--ec:var(--packet)} .e3{--ec:color-mix(in srgb,var(--packet) 50%,var(--signal))} .e4{--ec:var(--signal)}
+.part{display:grid;place-items:center;text-align:center;font-family:var(--f-mono);font-size:12.5px;font-weight:500;padding:10px 12px;border-radius:9px;color:#fff;line-height:1.3;animation:pop .4s ease}
+.part.h2,.part.t2{background:var(--packet)} .part.h3{background:color-mix(in srgb,var(--packet) 50%,var(--signal))} .part.h4{background:var(--signal)}
+.part.dt{background:var(--deep);color:#6FE8D8;min-width:96px}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.bits{margin-top:18px;font-family:var(--f-mono);font-size:clamp(12px,2.4vw,15px);letter-spacing:.14em;color:var(--signal);word-break:break-all;text-align:center}
+.bits[hidden]{display:none}
+.estat{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px;margin-top:10px}
+.estat p{margin:0;flex:1;min-width:min(100%,260px);font-size:16px}
+.pdu-pill{--i:3;font-family:var(--f-mono);font-size:13px;padding:6px 14px;border-radius:999px;background:var(--deep);color:#6FE8D8;white-space:nowrap}
+.nav{display:flex;gap:8px}
+.nav button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.nav button:disabled{opacity:.4;cursor:default}
+
+/* tabs + fields */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{font:inherit;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;transition:.2s}
+.tab small{font-family:var(--f-mono);font-weight:400;color:var(--muted);margin-right:8px}
+.tab[aria-selected="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.tab[aria-selected="true"] small{color:#8FA0C6}
+.tp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
+.tp[hidden]{display:none}
+.tp h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.tp .pd2{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:4px 12px;border-radius:999px;background:var(--signal-soft);color:var(--ink);border:1px solid var(--signal);margin:6px 0 14px}
+.tp p{font-size:16px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fields span{font-family:var(--f-mono);font-size:13px;padding:6px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+.sw{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;margin:6px 0 10px}
+.sw button{font:inherit;font-family:var(--f-mono);font-size:13px;cursor:pointer;border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:8px}
+.sw button[aria-pressed="true"]{background:var(--signal);color:#fff}
+.ipg{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px;margin:14px 0;min-width:560px}
+.ipg div{padding:11px 8px;background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size:12.5px;text-align:center;line-height:1.25;display:grid;place-items:center}
+.ipg .a{grid-column:span 4}.ipg .b{grid-column:span 8}.ipg .c{grid-column:span 16}.ipg .d{grid-column:span 32}.ipg .f{grid-column:span 3}.ipg .g{grid-column:span 13}
+.ipg .hl{background:var(--signal-soft);border-color:var(--signal);font-weight:600}
+.ipg .pl{background:var(--deep);color:#6FE8D8;border-color:var(--deep);padding:18px}
+.ipg-s{overflow-x:auto}
+.ruler{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px;min-width:560px;font-family:var(--f-mono);font-size:10.5px;color:var(--muted);text-align:center}
+.ruler span:nth-child(1){grid-column:1/3;text-align:left}.ruler span:nth-child(2){grid-column:31/33;text-align:right}
+.frame{display:flex;gap:4px;min-width:600px;margin:14px 0}
+.frame div{padding:14px 10px;border-radius:9px;text-align:center;font-size:13px;line-height:1.3;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;gap:4px}
+.frame div small{font-family:var(--f-mono);color:var(--muted);font-size:11px}
+.frame .m{flex:1}.frame .et{flex:.7}.frame .pl{flex:3;background:var(--deep);color:#6FE8D8;border-color:var(--deep)}.frame .fc{flex:1;background:var(--packet);border-color:var(--packet);color:#fff}.frame .fc small{color:#FFE2D0}
+.media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.media div{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--surface-2);font-size:15px}
+.media svg{width:38px;height:38px;margin-bottom:8px;display:block}
+
+/* web example */
+.flowl{position:relative;display:grid;gap:14px;margin:26px 0;padding-left:34px}
+.flowl::before{content:"";position:absolute;left:12px;top:14px;bottom:14px;width:3px;border-radius:2px;background:linear-gradient(var(--signal),var(--packet))}
+.fs{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 22px}
+.fs::before{content:"";position:absolute;left:-30px;top:24px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:4px solid var(--c)}
+.fs{--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.fs b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);font-weight:500}
+.fs p{margin:.3em 0 0;font-size:16px}
+.fs code,.inl{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.fs .pdu-pill{margin-top:10px;display:inline-block;--i:var(--i)}
+
+.bens{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ben{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.ben svg{width:34px;height:34px;margin-bottom:12px}
+.ben h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.ben p{margin:0;font-size:15.5px;color:var(--muted)}
+.diag{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-family:var(--f-mono);font-size:12.5px}
+.diag span{padding:5px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink)}
+.diag i{font-style:normal;color:var(--muted)}
+
+@media (max-width:860px){
+  .osi{grid-template-columns:minmax(0,1fr)}
+  .detail{position:relative;top:0;order:-1}
+  .lyr[aria-selected="true"]{transform:none}
+  .detail::before{font-size:8rem}
+}
+@media (max-width:720px){
+  .cols2,.chain,.media{grid-template-columns:minmax(0,1fr)}
+  .chain .st::after{content:"↓";right:auto;left:50%;top:auto;bottom:-15px;transform:translateX(-50%)}
+  .mapg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+  .mapg .o,.mapg .tc{padding:10px 10px;font-size:13.5px}
+  .mapg .tc small{display:none}
+  .lyr{grid-template-columns:28px 1fr}
+  .lyr .pd{display:none}
+  .dl{grid-template-columns:1fr;gap:4px}
+  .dl dd{margin-bottom:10px}
+}
+
+/* ===== lecture 3 additions ===== */
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+.qlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}
+.qlist .qc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font-size:16px;position:relative}
+.qlist .qc::before{content:"?";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--packet-soft);color:var(--packet);font-family:var(--f-display);font-weight:800;margin-bottom:12px}
+.qlist .qc.a{border-color:var(--signal)}
+.stackmini{display:grid;gap:8px;max-width:520px;margin:20px 0}
+.stackmini div{padding:14px 18px;border-radius:12px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:15px;background:var(--surface);border:1px solid var(--line)}
+.stackmini div b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.08em}
+.stackmini .l2{border-left:6px solid var(--packet)}
+.stackmini .sub1{background:var(--signal-soft);border-color:var(--signal)}
+.stackmini .sub2{background:var(--packet-soft);border-color:var(--packet)}
+
+/* duplex */
+.duplex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.dx{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;font-size:14.5px}
+.dx svg{width:100%;height:46px;display:block;margin-bottom:8px}
+.dx b{display:block;font-weight:600;font-size:15px}
+.dx span{color:var(--muted);font-size:13.5px}
+.feat4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.feat4 .ben svg{width:30px;height:30px}
+.units{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.units span{font-family:var(--f-mono);font-size:13px;padding:4px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+
+/* MAC */
+.macbox{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(22px,4vw,40px);margin:24px 0}
+.macbox .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 4px;font-family:var(--f-mono);font-weight:500;font-size:clamp(1.25rem,5.4vw,3rem);letter-spacing:.02em}
+.macbox .by{padding:10px clamp(6px,1.6vw,16px);border-radius:10px}
+.macbox .o{background:rgba(45,212,191,.16);color:#6FE8D8;border:1px solid rgba(111,232,216,.5)}
+.macbox .n{background:rgba(255,162,77,.16);color:#FFB366;border:1px solid rgba(255,162,77,.5)}
+.macbox .sp{color:#8FA0C6;padding:0 2px}
+.macbox .br{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.macbox .br div{text-align:center;padding-top:12px;font-size:14px;color:#CBD6EE;border-top:3px solid}
+.macbox .br div b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.macbox .br .o2{border-color:#6FE8D8}.macbox .br .o2 b{color:#6FE8D8}
+.macbox .br .n2{border-color:#FFA24D}.macbox .br .n2 b{color:#FFA24D}
+.macbox .tgl{display:flex;justify-content:center;margin-top:22px}
+.macbox .seg{background:rgba(255,255,255,.07);border-color:rgba(160,185,255,.25)}
+.macbox .seg button{color:#9FB0D6;font-family:var(--f-mono)}
+.macbox .seg button[aria-pressed="true"]{background:#6FE8D8;color:#06201C}
+.bits48{text-align:center;font-family:var(--f-mono);font-size:12.5px;color:#8FA0C6;margin-top:16px;letter-spacing:.1em}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:6px 0 22px}
+.spec .mcard code{font-family:var(--f-mono);font-size:.9em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.id-card{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.id-card.p{background:linear-gradient(160deg,var(--signal-soft),var(--surface) 70%);border-color:var(--signal)}
+.id-card.m{background:linear-gradient(160deg,var(--packet-soft),var(--surface) 70%);border-color:var(--packet)}
+.id-card h4{margin:0 0 4px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.id-card .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:14px}
+.id-card p{margin:0;font-size:16px}
+
+/* ethernet speeds */
+.speeds{display:grid;gap:10px;margin:22px 0}
+.sp{display:grid;grid-template-columns:minmax(130px,200px) minmax(0,1fr);gap:8px 18px;align-items:center}
+.sp .nm{font-weight:600;font-size:15px;line-height:1.3}
+.sp .nm small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.sp .tr{height:38px;border-radius:10px;background:var(--surface);border:1px solid var(--line);position:relative;overflow:hidden}
+.sp .fl{height:100%;border-radius:9px;background:linear-gradient(90deg,var(--signal),color-mix(in srgb,var(--signal) 50%,var(--packet)));display:flex;align-items:center;justify-content:flex-end;padding-right:12px;font-family:var(--f-mono);font-size:13px;font-weight:500;color:#fff;white-space:nowrap}
+.sp .fl.s{padding-left:12px;justify-content:flex-start}
+.sp .fl.s span{color:var(--ink);position:absolute;left:calc(var(--w) + 10px)}
+.sp .fl.s{color:transparent}
+.scalenote{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* frame explorer */
+.fx{margin:24px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,3vw,28px)}
+.fxbar{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}
+.fxbar button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:10px;padding:16px 8px;min-width:78px;display:grid;gap:4px;text-align:center;transition:.2s;flex:var(--f) 1 0}
+.fxbar button b{font-size:13px;font-weight:600;line-height:1.2}
+.fxbar button small{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.fxbar button:hover{border-color:var(--signal)}
+.fxbar button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:#6FE8D8}
+.fxbar button[aria-pressed="true"] small{color:#8FA0C6}
+.fxbar button.pl{background:var(--signal-soft);border-color:var(--signal)}
+.fxbar button.pl[aria-pressed="true"]{background:var(--deep)}
+.fxbar button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.fxinfo{margin-top:16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;font-size:16px;min-height:52px}
+.fxinfo b{font-family:var(--f-display);font-weight:600;font-size:1.15rem}
+.fxinfo span.tg2{font-family:var(--f-mono);font-size:13px;padding:3px 10px;border-radius:8px;background:var(--packet-soft);color:var(--ink)}
+.fxbrace{display:flex;justify-content:space-between;gap:10px;font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:10px}
+.sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0}
+.sz{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.sz b{display:block;font-family:var(--f-display);font-size:2rem;font-weight:800;color:var(--signal);line-height:1}
+.sz b small{font-size:.9rem;font-weight:600;color:var(--muted);margin-left:6px}
+.sz span{display:block;margin-top:10px;font-size:15px;color:var(--muted)}
+.sz.m b{color:var(--packet)}
+.mtu{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.mtu span{flex:1;min-width:70px;text-align:center;font-family:var(--f-mono);font-size:12.5px;padding:12px 6px;border-radius:8px;background:var(--packet);color:#fff}
+.mtu span.big{flex:3;background:var(--deep);color:#6FE8D8}
+.steps3{counter-reset:s;display:grid;gap:10px;margin:16px 0;padding:0;list-style:none}
+.steps3 li{counter-increment:s;display:flex;gap:16px;align-items:center;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-size:16px}
+.steps3 li::before{content:counter(s);flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--signal);color:#fff;font-family:var(--f-mono);font-size:14px;font-weight:500}
+.steps3.o li::before{background:var(--packet)}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;margin:24px 0;align-items:start}
+.simcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(14px,2.5vw,24px)}
+.simcard h4{margin:0 0 12px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.simsvg{display:block;width:100%;height:auto}
+.simsvg .host rect{fill:var(--surface-2);stroke:var(--ink);stroke-width:2;transition:.25s}
+.simsvg .host text{text-anchor:middle}
+.simsvg .host.src rect{stroke:var(--packet);fill:var(--packet-soft)}
+.simsvg .host.ok rect{stroke:var(--signal);fill:var(--signal-soft)}
+.simsvg .host.no rect{stroke:var(--muted);stroke-dasharray:5 4}
+.simsvg .bd{font-size:12px;font-weight:600}
+.simsvg .lk{stroke:var(--line);stroke-width:3;fill:none;transition:.25s}
+.simsvg .lk.s{stroke:var(--packet);stroke-dasharray:7 8;animation:dash .8s linear infinite;stroke-width:4}
+.simsvg .lk.d{stroke:var(--signal);stroke-dasharray:7 8;animation:dash .8s linear infinite;stroke-width:4}
+.simsvg .lk.x{stroke:var(--muted);stroke-dasharray:3 8;animation:dash 1s linear infinite;stroke-width:3}
+.simctl{display:grid;gap:14px;margin-top:14px}
+.simctl .g{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.simctl label{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-width:78px}
+.btn{font:inherit;font-weight:600;font-size:15px;cursor:pointer;border:0;border-radius:12px;padding:12px 22px;background:var(--packet);color:#fff;transition:.2s}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.seg button:disabled{opacity:.3;cursor:default}
+.cam{width:100%;border-collapse:collapse;min-width:0;font-size:14px}
+.cam th,.cam td{padding:9px 10px}
+.cam td.mono{font-size:12.5px}
+.cam tr.new td{animation:hl 1.6s ease}
+@keyframes hl{0%,60%{background:var(--signal-soft)}100%{background:transparent}}
+.cam .emp td{color:var(--muted);font-style:italic;text-align:center;padding:18px 8px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:260px;overflow-y:auto}
+.log li{font-size:14px;line-height:1.45;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+.log li b{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:2px}
+.log li .t1{color:var(--packet)}.log li .t2{color:var(--signal)}.log li .t3{color:var(--muted)}
+.log li.hd{background:transparent;border:0;padding:4px 0 0;font-family:var(--f-mono);font-size:12px;color:var(--ink);font-weight:600}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:6px 0}
+.cast .mcard code,.mcard code.mc{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;word-break:break-all}
+.cast svg{width:100%;height:70px;display:block;margin-bottom:12px}
+.vl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:16px 0 8px;max-width:520px}
+.vl div{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;font-family:var(--f-mono);font-size:13px;font-weight:500;color:#fff}
+.vl .v1{background:var(--signal)}.vl .v2{background:var(--packet)}
+.vlcap{display:flex;gap:16px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.vlcap i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+
+/* wifi + hops */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:6px 0 4px}
+.modes .mcard svg{width:100%;height:110px;display:block;margin-bottom:12px}
+.hops{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin:20px 0}
+.hop{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.hop h5{margin:0 0 12px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.hop dl{margin:0;display:grid;gap:8px}
+.hop dl div{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;padding:8px 12px;border-radius:9px;background:var(--surface-2)}
+.hop dt{color:var(--muted);font-family:var(--f-mono);font-size:12.5px}
+.hop dd{margin:0;font-weight:600;text-align:right}
+.hop .chg{background:var(--packet-soft);outline:1px solid var(--packet)}
+.hop .same{background:var(--signal-soft);outline:1px solid var(--signal)}
+.hops .ar{display:grid;place-items:center;font-family:var(--f-mono);color:var(--muted);text-align:center;font-size:12px;gap:4px}
+.hops .ar b{font-size:1.4rem;color:var(--signal)}
+
+@media (max-width:860px){
+  .sim{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:720px){
+  .compare,.modes,.duplex{grid-template-columns:minmax(0,1fr)}
+  .hops{grid-template-columns:minmax(0,1fr)}
+  .hops .ar{transform:rotate(90deg);height:30px}
+  .sp{grid-template-columns:minmax(0,1fr)}
+  .macbox .br{grid-template-columns:minmax(0,1fr)}
+}
+.steps3 li{display:block;position:relative;padding-left:66px;min-height:62px;display:flex;align-items:center}
+.steps3 li>*{display:inline}
+.steps3 li{display:block}
+.steps3 li::before{position:absolute;left:18px;top:50%;transform:translateY(-50%)}
+.steps3 li{padding-top:16px;padding-bottom:16px}
+/* ===== OS lecture 1 additions ===== */
+.hero h1{max-width:17ch}
+.hero canvas{opacity:.95}
+.term{background:var(--deep);color:#CFE0FF;border-radius:14px;padding:18px 22px;font-family:var(--f-mono);font-size:14px;line-height:1.75;overflow-x:auto;margin:22px 0;white-space:pre}
+.term .p{color:#6FE8D8}.term .c{color:#8FA0C6}.term .o{color:#FFB366}
+.abs td:nth-child(2){font-family:var(--f-mono);font-size:13px;color:var(--muted);width:44px;text-align:center}
+.abs td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+.abs td:last-child{font-weight:600;color:var(--signal)}
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+
+/* ring diagram */
+.ringsx{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center;margin:26px 0}
+.ringsx svg{width:100%;height:auto;max-width:320px;display:block;margin-inline:auto}
+.ringsx svg .r0{fill:var(--packet-soft);stroke:var(--packet);stroke-width:2}
+.ringsx svg .r3{fill:var(--signal-soft);stroke:var(--signal);stroke-width:2}
+.ringsx svg .r12{fill:var(--surface-2);stroke:var(--line);stroke-width:2;stroke-dasharray:5 5}
+.ringsx svg text.rt{font-family:var(--f-display);font-weight:800;font-size:13px;fill:var(--ink);text-anchor:middle}
+.ringsx svg text.rs{font-size:11px;text-anchor:middle}
+
+/* syscall simulator */
+.sysbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:26px 0}
+.sysbox .ctl{margin-bottom:6px}
+.modebar{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:18px 0 4px}
+.modebar div{padding:13px 16px;text-align:center;font-family:var(--f-mono);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);transition:.3s}
+.modebar div.on.u{background:var(--signal);color:#fff}
+.modebar div.on.k{background:var(--packet);color:#fff}
+.ssteps{list-style:none;padding:0;margin:16px 0;display:grid;gap:8px}
+.ssteps li{--c:var(--signal);display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);opacity:.55;transition:.25s}
+.ssteps li.k{--c:var(--packet)}
+.ssteps li.done{opacity:.9}
+.ssteps li.cur{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface));transform:translateX(6px)}
+.ssteps .no{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-family:var(--f-mono);font-size:13px;font-weight:500}
+.ssteps .tx{font-size:15.5px;line-height:1.45}
+.ssteps .md{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--c);white-space:nowrap}
+.apis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.apis div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:14.5px}
+.apis b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:4px}
+.apis code{font-family:var(--f-mono);font-size:13.5px;color:var(--ink)}
+.stepnav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.stepnav button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 16px}
+.stepnav button.go{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.stepnav button:disabled{opacity:.4;cursor:default}
+.stepnav button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.stepnav span{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* kernel architectures */
+.arch{display:grid;gap:10px;margin:6px 0 18px}
+.az{border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.az.u{background:var(--signal-soft);border-color:var(--signal)}
+.az.k{background:var(--packet-soft);border-color:var(--packet)}
+.az.hw{background:var(--surface-2);text-align:center;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.az h5{margin:0 0 10px;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;color:var(--muted)}
+.mods{display:flex;flex-wrap:wrap;gap:8px}
+.mods span{padding:8px 12px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.az.k .mods span{border-color:var(--packet)}
+.az.u .mods span{border-color:var(--signal)}
+.mods span.big{flex:1 1 100%;text-align:center;font-weight:600}
+.archnote{font-size:15.5px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 4px}
+.pc div{border-radius:14px;padding:16px 18px;font-size:15px}
+.pc .p{background:var(--signal-soft);border:1px solid var(--signal)}
+.pc .m{background:var(--packet-soft);border:1px solid var(--packet)}
+.pc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;margin-bottom:4px}
+.pc .p b{color:var(--signal)}.pc .m b{color:var(--packet)}
+
+/* timeline */
+.tl{display:grid;gap:12px;margin:20px 0}
+.tli{--c:var(--signal);display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;align-items:start}
+.tli.e2{--c:color-mix(in srgb,var(--packet) 50%,var(--signal))}
+.tli.e3{--c:var(--packet)}
+.tli .y{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--c);padding-top:14px}
+.tli .b{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;padding:14px 18px}
+.tli .b h4{margin:0 0 4px;font-family:var(--f-display);font-size:1rem;font-weight:600}
+.tli .b p{margin:0;font-size:15px;color:var(--muted)}
+.tli[hidden]{display:none}
+
+/* nested environment */
+.nest{max-width:760px;margin:26px 0;display:grid}
+.nest .nl{border-radius:20px;padding:14px 16px 16px;border:2px solid var(--line);background:var(--surface-2)}
+.nest .nl>b{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;color:var(--muted);margin-bottom:12px}
+.nest .nl>b i{font-style:normal;color:var(--ink);text-transform:none;letter-spacing:0;font-size:13px}
+.nest .n2{background:var(--packet-soft);border-color:var(--packet)}
+.nest .n3{background:var(--surface);border-color:var(--ink)}
+.nest .n4{background:var(--signal-soft);border-color:var(--signal)}
+.nest .n5{background:var(--deep);border-color:var(--deep);color:#6FE8D8;text-align:center;font-family:var(--f-display);font-weight:600;padding:14px;border-radius:14px}
+.nest .n2>b{color:var(--packet)}.nest .n4>b{color:var(--signal)}
+
+@media (max-width:860px){.ringsx{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .apis,.pc{grid-template-columns:minmax(0,1fr)}
+  .tli{grid-template-columns:minmax(0,1fr);gap:6px}
+  .tli .y{padding-top:0}
+  .ssteps li{grid-template-columns:30px 1fr}
+  .ssteps .md{display:none}
+  .modebar div{font-size:11.5px;padding:11px 8px}
+}
+.seg{flex-wrap:wrap;max-width:100%}
+</style>
+
+<style>
+.game{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.game button.chip.bad{border-color:var(--packet);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.gmsg{font-family:var(--f-mono);font-size:13.5px;color:var(--muted);min-height:22px;margin:8px 0}
+.ben.nosvg h4{margin-top:0}
+</style>
+<div class="bar" id="bar"></div>
+<header class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="tag"><i></i>Лекция № 3 · Операционные системы и среды</span>
+    <h1>Загрузка <em>операционной системы</em><small>Что происходит между нажатием кнопки питания и появлением рабочего стола</small></h1>
+    <div class="meta"><span>Прошивка UEFI</span><span>Загрузчик</span><span>Ядро</span><span>init и службы</span><span>Режимы восстановления</span><span>Сон и выключение</span></div>
+  </div>
+</header>
+
+<div class="wrap shell">
+  <nav class="toc" aria-label="Содержание">
+    <b>Содержание</b>
+    <a href="#s1" data-s="s1"><span>01</span>Введение</a>
+    <a href="#s2" data-s="s2"><span>02</span>Путь загрузки</a>
+    <a href="#s3" data-s="s3"><span>03</span>BIOS и UEFI</a>
+    <a href="#s4" data-s="s4"><span>04</span>Загрузчик</a>
+    <a href="#s5" data-s="s5"><span>05</span>Ядро и init</a>
+    <a href="#s6" data-s="s6"><span>06</span>Сравнение ОС</a>
+    <a href="#s7" data-s="s7"><span>07</span>Особые режимы</a>
+    <a href="#s8" data-s="s8"><span>08</span>Сон и выключение</a>
+    <a href="#s9" data-s="s9"><span>09</span>Итоги</a>
+  </nav>
+  <main>
+    <section class="sec" id="s1">
+      <div class="sh"><div class="num" aria-hidden="true">01</div><h2><span class="k">Вступление</span>Введение</h2></div>
+      <p>Операционная система хранится на диске, а управлять компьютером должна с самого начала. Но чтобы прочитать диск, нужна программа, а программы запускает ОС. Получается замкнутый круг. Выход в том, что компьютер запускается <b>по цепочке</b>: каждый маленький этап загружает следующий, чуть более сложный.</p>
+      <div class="qlist">
+        <div class="qc">Что выполняет процессор в первую долю секунды, когда в памяти ещё ничего нет?</div>
+        <div class="qc">Откуда компьютер знает, с какого диска загружаться?</div>
+        <div class="qc">Как на одном ПК живут Windows и Linux и кто выбирает между ними?</div>
+        <div class="qc">Что делает «безопасный режим» и почему он нужен?</div>
+      </div>
+      <div class="def"><p><b>Загрузка (boot)</b> это последовательность этапов, которая переводит компьютер из выключенного состояния в рабочее: от первой инструкции процессора до готовой к работе ОС и входа пользователя.</p></div>
+      <p class="note">Слово <b>boot</b> происходит от выражения «поднять себя за шнурки» (bootstrap): система вытягивает сама себя из ничего.</p>
+    </section>
+
+    <section class="sec" id="s2">
+      <div class="sh"><div class="num" aria-hidden="true">02</div><h2><span class="k">Общая картина</span>Путь загрузки по этапам</h2></div>
+      <p>Выберите этап, чтобы увидеть, что на нём происходит и кто в этот момент управляет компьютером.</p>
+      <div class="osi"><div class="lyrs" id="bl" role="tablist" aria-label="Этапы загрузки"></div><div class="detail" id="bd" aria-live="polite"></div></div>
+      <h3 class="sub">Проверьте порядок</h3>
+      <p>Нажимайте на этапы в том порядке, в котором они выполняются при загрузке.</p>
+      <div class="sysbox">
+        <div class="game" id="gm"></div>
+        <div class="gmsg" id="gmsg" aria-live="polite"></div>
+        <ol class="steps3" id="gres"></ol>
+        <div class="stepnav"><button type="button" id="gr">Начать заново</button></div>
+      </div>
+    </section>
+
+    <section class="sec" id="s3">
+      <div class="sh"><div class="num" aria-hidden="true">03</div><h2><span class="k">Прошивка</span>BIOS и UEFI</h2></div>
+      <div class="def"><p><b>Прошивка (firmware)</b> это программа в микросхеме на материнской плате. Она не стирается при выключении и запускается первой: проверяет оборудование и ищет, откуда загружать ОС.</p></div>
+      <div class="tabs" data-g="fw" role="tablist">
+        <button class="tab" role="tab" data-t="w1" aria-selected="true">BIOS + MBR</button>
+        <button class="tab" role="tab" data-t="w2" aria-selected="false">UEFI + GPT</button>
+      </div>
+      <div class="tp" data-g="fw" data-t="w1"><h4>Классическая схема</h4><span class="pd2">BIOS читает первый сектор диска</span>
+        <p><b>BIOS</b> (Basic Input/Output System) работает с 1980-х. После проверки оборудования она читает <b>главную загрузочную запись (MBR)</b>: первый сектор диска размером 512 байт. В нём крошечный код и таблица разделов, которая вмещает до 4 основных разделов.</p>
+        <div class="fields"><span>MBR</span><span>диски до 2 ТБ</span><span>4 основных раздела</span><span>16-битный режим</span></div></div>
+      <div class="tp" data-g="fw" data-t="w2" hidden><h4>Современная схема</h4><span class="pd2">UEFI запускает файл загрузчика с раздела ESP</span>
+        <p><b>UEFI</b> (Unified Extensible Firmware Interface) умеет читать файловую систему. Она находит специальный <b>системный раздел ESP</b> (FAT32) и запускает с него файл загрузчика. Диски размечаются таблицей <b>GPT</b>: поддерживаются очень большие диски и много разделов.</p>
+        <div class="fields"><span>GPT</span><span>диски свыше 2 ТБ</span><span>раздел ESP</span><span>Secure Boot</span><span>графический интерфейс</span></div>
+        <p class="hint">Secure Boot проверяет цифровую подпись загрузчика, чтобы вредоносный код не встал между прошивкой и ОС.</p></div>
+      <div class="tw plain"><table style="min-width:600px"><thead><tr><th>Свойство</th><th>BIOS + MBR</th><th>UEFI + GPT</th></tr></thead><tbody>
+        <tr><td>Что запускает</td><td>Код из первого сектора диска</td><td>Файл загрузчика с раздела ESP</td></tr>
+        <tr><td>Размер диска</td><td>До 2 ТБ</td><td>Практически не ограничен</td></tr>
+        <tr><td>Число разделов</td><td>4 основных</td><td>До 128 по умолчанию в Windows</td></tr>
+        <tr><td>Защита загрузки</td><td>Нет</td><td>Secure Boot</td></tr></tbody></table></div>
+      <p class="note">На шаге <b>POST</b> (Power-On Self-Test) прошивка проверяет процессор, память и устройства. Серия звуковых сигналов или код на индикаторе означает неисправность на этом этапе.</p>
+    </section>
+
+    <section class="sec" id="s4">
+      <div class="sh"><div class="num" aria-hidden="true">04</div><h2><span class="k">Передача эстафеты</span>Загрузчик</h2></div>
+      <div class="def"><p><b>Загрузчик (bootloader)</b> это небольшая программа, которая находит ядро ОС на диске, загружает его в оперативную память и передаёт ему управление.</p></div>
+      <div class="cols2">
+        <div class="mcard t"><span class="k2">Что делает</span><h4>Три задачи</h4><p>Понимает файловую систему, чтобы найти ядро. Передаёт ядру параметры запуска. Даёт выбрать систему, если их несколько.</p></div>
+        <div class="mcard"><span class="k2">Примеры</span><h4>Загрузчики</h4><p><b>GRUB</b> и systemd-boot в Linux, <b>Windows Boot Manager</b>, загрузчик macOS. Именно загрузчик показывает меню выбора при двух системах на одном ПК.</p></div>
+      </div>
+      <div class="term"><span class="c"># Параметры, с которыми загружено ядро Linux</span>
+<span class="p">$</span> cat /proc/cmdline
+<span class="o">BOOT_IMAGE=/vmlinuz-6.8.0 root=/dev/sda2 ro quiet splash</span></div>
+      <p>Здесь <span class="inl">root=/dev/sda2</span> говорит ядру, где корневая файловая система, а <span class="inl">ro</span> означает, что сначала её монтируют только для чтения.</p>
+      <p class="note"><b>initramfs</b> это временная минимальная файловая система в памяти. Ядру нужны драйверы диска, чтобы найти настоящий корень, а драйверы лежат на этом диске. Initramfs содержит нужные драйверы и решает проблему «курицы и яйца».</p>
+    </section>
+
+    <section class="sec" id="s5">
+      <div class="sh"><div class="num" aria-hidden="true">05</div><h2><span class="k">Система оживает</span>Ядро и первый процесс</h2></div>
+      <p>Получив управление, ядро настраивает всё, что мы обсуждали раньше: память, планировщик, прерывания, драйверы. Затем монтирует корневую файловую систему и создаёт <b>первый процесс пользовательского режима</b>.</p>
+      <div class="def"><p><b>init</b> это самый первый процесс, он имеет номер <b>PID 1</b>. Он запускает все остальные службы и становится предком всех процессов в системе. В современных Linux эту роль выполняет <b>systemd</b>.</p></div>
+      <div class="term"><span class="p">$</span> ps -p 1 -o pid,comm
+<span class="o">  PID COMMAND
+    1 systemd</span>
+<span class="p">$</span> pstree -p | head -4
+<span class="o">systemd(1)─┬─sshd(701)───sshd(1190)───bash(1204)
+           ├─cron(655)
+           └─NetworkManager(688)</span></div>
+      <h3 class="sub">Службы и демоны</h3>
+      <p><b>Служба (демон)</b> это процесс, который работает в фоне без участия пользователя: веб-сервер, журналирование, сеть, печать. Init запускает их в нужном порядке с учётом зависимостей: служба сети должна подняться раньше веб-сервера.</p>
+      <div class="tw plain"><table style="min-width:600px"><thead><tr><th>Состояние (target)</th><th>Смысл</th></tr></thead><tbody>
+        <tr><td>multi-user.target</td><td>Текстовый режим, сеть, все службы, много пользователей (типично для серверов)</td></tr>
+        <tr><td>graphical.target</td><td>То же и графическая оболочка (типично для настольных систем)</td></tr>
+        <tr><td>rescue.target</td><td>Минимум служб, для починки системы</td></tr></tbody></table></div>
+      <div class="term"><span class="p">$</span> systemctl get-default
+<span class="o">graphical.target</span>
+<span class="p">$</span> systemctl status ssh
+<span class="o">● ssh.service - OpenBSD Secure Shell server
+     Active: active (running)</span></div>
+    </section>
+
+    <section class="sec" id="s6">
+      <div class="sh"><div class="num" aria-hidden="true">06</div><h2><span class="k">Три семейства</span>Загрузка в Linux, Windows и macOS</h2></div>
+      <p>Принцип один, названия разные. Сравните цепочки.</p>
+      <div class="tw plain"><table style="min-width:700px"><thead><tr><th>Этап</th><th>Linux</th><th>Windows</th><th>macOS</th></tr></thead><tbody>
+        <tr><td>Прошивка</td><td>UEFI (или BIOS)</td><td>UEFI (или BIOS)</td><td>Boot ROM (на Apple Silicon)</td></tr>
+        <tr><td>Загрузчик</td><td>GRUB, systemd-boot</td><td>Windows Boot Manager, winload</td><td>iBoot</td></tr>
+        <tr><td>Ядро</td><td>vmlinuz (Linux)</td><td>ntoskrnl.exe</td><td>XNU</td></tr>
+        <tr><td>Первый процесс</td><td>systemd (PID 1)</td><td>smss.exe, затем wininit.exe</td><td>launchd (PID 1)</td></tr>
+        <tr><td>Вход пользователя</td><td>GDM, SDDM, getty</td><td>winlogon.exe</td><td>loginwindow</td></tr></tbody></table></div>
+    </section>
+
+    <section class="sec" id="s7">
+      <div class="sh"><div class="num" aria-hidden="true">07</div><h2><span class="k">Когда что-то пошло не так</span>Особые режимы загрузки</h2></div>
+      <div class="bens">
+        <div class="ben nosvg"><h4>Безопасный режим</h4><p>Загружаются только базовые драйверы и службы. Помогает, когда сбой вызвал сторонний драйвер или программа. В Windows это Safe Mode.</p></div>
+        <div class="ben nosvg"><h4>Среда восстановления</h4><p>Отдельная мини-система для починки загрузчика, отката обновлений и сброса. В Windows это WinRE, в Linux режим rescue.</p></div>
+        <div class="ben nosvg"><h4>Live-загрузка с USB</h4><p>ОС запускается прямо с флешки, не трогая диск. Так проверяют дистрибутив перед установкой и спасают данные с неработающей системы.</p></div>
+        <div class="ben nosvg"><h4>Установка ОС</h4><p>Прошивка запускает установщик с флешки, он размечает диск, копирует файлы и ставит загрузчик.</p></div>
+      </div>
+      <p class="note">Чтобы загрузиться с флешки, нужно выбрать её в <b>меню загрузки</b> прошивки (клавиши F12, Esc, F8 или Del, в зависимости от производителя).</p>
+    </section>
+
+    <section class="sec" id="s8">
+      <div class="sh"><div class="num" aria-hidden="true">08</div><h2><span class="k">Обратный путь</span>Сон, гибернация и выключение</h2></div>
+      <div class="tw plain"><table style="min-width:640px"><thead><tr><th>Режим</th><th>Где хранится состояние</th><th>Питание</th><th>Возобновление</th></tr></thead><tbody>
+        <tr><td>Сон</td><td>В оперативной памяти</td><td>Память подпитывается</td><td>Секунды</td></tr>
+        <tr><td>Гибернация</td><td>На диске (файл гибернации)</td><td>Полное отключение</td><td>Дольше сна, быстрее загрузки</td></tr>
+        <tr><td>Выключение</td><td>Ничего не сохраняется</td><td>Полное отключение</td><td>Полная загрузка</td></tr>
+        <tr><td>Перезагрузка</td><td>Ничего не сохраняется</td><td>Кратковременное</td><td>Полная загрузка</td></tr></tbody></table></div>
+      <p>При штатном выключении ОС сначала просит приложения завершиться и сохранить данные, останавливает службы, <b>сбрасывает на диск буферы файловой системы</b> и только потом отключает питание. Если выдернуть шнур, данные в буферах теряются, а файловая система может оказаться повреждённой.</p>
+      <p class="note">Функция «быстрый запуск» в Windows не выполняет полного выключения: состояние ядра сохраняется в файл, как при гибернации. Поэтому для настоящей перезагрузки используют именно «Перезагрузка».</p>
+    </section>
+
+    <section class="sec" id="s9" style="padding-bottom:20px">
+      <div class="sum"><h2>Итоги лекции</h2><ul>
+        <li><b>Цепочка</b>Каждый этап загрузки запускает следующий, более сложный.</li>
+        <li><b>Прошивка</b>BIOS или UEFI: POST, выбор устройства, запуск загрузчика.</li>
+        <li><b>MBR и GPT</b>Два способа разметки диска, UEFI работает с GPT и Secure Boot.</li>
+        <li><b>Загрузчик</b>Находит ядро, загружает его в память, передаёт параметры и управление.</li>
+        <li><b>Ядро</b>Настраивает ресурсы, монтирует корень и запускает первый процесс.</li>
+        <li><b>init</b>PID 1, запускает службы по зависимостям, предок всех процессов.</li>
+        <li><b>Режимы</b>Безопасный, восстановление, live-USB, установка.</li>
+        <li><b>Выключение</b>Сон в памяти, гибернация на диске, штатное выключение сохраняет данные.</li>
+      </ul></div>
+      <h3 class="sub" style="margin-top:44px">Проверьте себя</h3>
+      <div class="qs">
+        <details><summary>Почему компьютер не может сразу загрузить ОС с диска?</summary><p>В начале в оперативной памяти нет никаких программ. Первой работает прошивка из энергонезависимой микросхемы, которая запускает загрузчик, а тот уже грузит ядро: цепочка от простого к сложному.</p></details>
+        <details><summary>Чем UEFI отличается от BIOS?</summary><p>UEFI умеет читать файловую систему, запускает файл загрузчика с раздела ESP, работает с GPT и поддерживает Secure Boot. BIOS читает первый сектор диска (MBR).</p></details>
+        <details><summary>Зачем нужен initramfs?</summary><p>Чтобы ядро могло найти и смонтировать корневую файловую систему: в нём лежат драйверы диска и файловой системы, нужные до доступа к самому диску.</p></details>
+        <details><summary>Почему у процесса init номер 1 и чем он особенный?</summary><p>Это первый процесс, который запускает ядро в пользовательском режиме. Все остальные процессы происходят от него, и он управляет запуском служб.</p></details>
+        <details><summary>Чем гибернация отличается от сна?</summary><p>Сон хранит состояние в оперативной памяти и требует питания. Гибернация записывает его на диск и отключает питание полностью.</p></details>
+        <details><summary>Когда пригодится безопасный режим?</summary><p>Если система не грузится из-за сбойного драйвера или программы: в нём загружается минимум компонентов, и проблему можно удалить.</p></details>
+      </div>
+    </section>
+    <footer>ЛЕКЦИЯ № 3 · ОПЕРАЦИОННЫЕ СИСТЕМЫ И СРЕДЫ</footer>
+  </main>
+</div>
+<script>(function(){/* ---- progress + toc ---- */
+  var bar=document.getElementById('bar');
+  function prog(){var h=document.documentElement;var m=h.scrollHeight-h.clientHeight;bar.style.transform='scaleX('+(m>0?Math.min(1,h.scrollTop/m):0)+')'}
+  addEventListener('scroll',prog,{passive:true});prog();
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('section.sec').forEach(function(s){io.observe(s)});
+  }
+  /* ---- generic tabs ---- */
+  [].forEach.call(document.querySelectorAll('.tabs[data-g]'),function(g){
+    var key=g.dataset.g,ts=[].slice.call(g.querySelectorAll('.tab'));
+    ts.forEach(function(t){t.addEventListener('click',function(){
+      ts.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+      [].forEach.call(document.querySelectorAll('.tp[data-g="'+key+'"]'),function(p){p.hidden=p.dataset.t!==t.dataset.t})})})});
+
+  /* ---- hero: CPU scheduler ---- */
+  var cv=document.getElementById('net'),cx=cv.getContext('2d'),W,H,L=[],dpr=Math.min(2,devicePixelRatio||1);
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COL=['#6FE8D8','#FFA24D','#8FB2FF','#F28BC4','#B9E37A'];
+  var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function build(){
+    var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=W<600?4:6,gap=Math.min(70,H/(n+1));L=[];
+    for(var i=0;i<n;i++){
+      var y=H*.12+i*((H*.76)/(n-1||1)),bl=[],x=-rnd()*200;
+      while(x<W+300){var w=40+rnd()*150;bl.push({x:x,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)});x+=w+6}
+      L.push({y:y,v:.35+rnd()*.5,bl:bl});
+    }
+  }
+  function draw(step){
+    cx.clearRect(0,0,W,H);
+    var bh=Math.min(34,H/(L.length*2.1));
+    L.forEach(function(l,li){
+      cx.fillStyle='rgba(120,160,230,.10)';cx.fillRect(0,l.y+bh/2-1,W,1);
+      l.bl.forEach(function(b){
+        if(step)b.x-=l.v;
+        cx.globalAlpha=.55;cx.fillStyle=COL[b.c];
+        cx.beginPath();cx.roundRect?cx.roundRect(b.x,l.y-bh/2+bh/2,b.w,bh,7):cx.rect(b.x,l.y,b.w,bh);cx.fill();
+        cx.globalAlpha=.9;cx.fillStyle='rgba(5,10,22,.85)';cx.font='500 11px JetBrains Mono, monospace';
+        if(b.w>46)cx.fillText('P'+b.id,b.x+10,l.y+bh/2+4+bh/2-bh/2);
+      });
+      cx.globalAlpha=1;
+      var last=l.bl[l.bl.length-1];
+      if(last.x+last.w<W+120){var w=40+rnd()*150;l.bl.push({x:last.x+last.w+6,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)})}
+      while(l.bl.length&&l.bl[0].x+l.bl[0].w<-20)l.bl.shift();
+    });
+  }
+  var raf=0;
+  function loop(){draw(true);raf=requestAnimationFrame(loop)}
+  build();draw(false);
+  if(!reduce){
+    var vis=true;
+    if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis&&!raf)raf=requestAnimationFrame(loop);if(!vis){cancelAnimationFrame(raf);raf=0}}).observe(cv)}
+    raf=requestAnimationFrame(loop);
+  }
+  var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){build();draw(false)},150)});
+})();</script>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+var BS=[
+['Питание и сброс','аппаратура','Нулевой этап','Питание и сброс',"Блок питания выдаёт стабильное напряжение, процессор сбрасывается и начинает выполнять инструкции с фиксированного адреса, где расположена микросхема прошивки.",[['Управляет','аппаратура'],['Память','оперативная пуста'],['Далее','запуск прошивки']]],
+['Прошивка UEFI/BIOS','прошивка','Первая программа','Прошивка',"Выполняет POST: проверяет процессор, память и устройства. Затем выбирает загрузочное устройство по списку и запускает с него загрузчик.",[['Хранится','в микросхеме на плате'],['Проверяет','процессор, память, устройства'],['Запускает','загрузчик']]],
+['Загрузчик','GRUB, Boot Manager','Эстафета','Загрузчик',"Показывает меню выбора системы, находит файл ядра и загружает его вместе с initramfs в оперативную память, передаёт параметры запуска.",[['Примеры','GRUB, Windows Boot Manager'],['Загружает','ядро и initramfs'],['Передаёт','параметры и управление']]],
+['Ядро ОС','режим ядра','ОС получает управление','Ядро',"Настраивает память, планировщик, прерывания и драйверы, монтирует корневую файловую систему и создаёт первый процесс пользовательского режима.",[['Режим','ядра'],['Монтирует','корневую файловую систему'],['Создаёт','процесс init (PID 1)']]],
+['init и службы','режим пользователя','Запуск окружения','init и службы',"Первый процесс (systemd, launchd, smss.exe) запускает фоновые службы в порядке зависимостей: сеть, журналирование, печать, веб-серверы.",[['PID','1'],['Запускает','службы по зависимостям'],['Результат','система готова к работе']]],
+['Вход пользователя','режим пользователя','Финал','Вход и рабочая среда',"Запускается экран входа. После проверки пароля создаётся сессия пользователя, запускается оболочка или графическая среда, и появляется рабочий стол.",[['Проверка','имя и пароль'],['Запускает','оболочку или рабочий стол'],['Итог','сессия пользователя']]]];
+var bl=$('bl'),bd=$('bd'),bb=[];
+function bs(i){bb.forEach(function(b,k){b.setAttribute('aria-selected',k===i)});var x=BS[i];bd.dataset.n=i+1;bd.innerHTML='<div class="eyebrow">'+x[2]+'</div><h3>'+x[3]+'</h3><p>'+x[4]+'</p><dl class="dl">'+x[5].map(function(r){return '<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>'}).join('')+'</dl>'}
+BS.forEach(function(x,i){var b=document.createElement('button');b.type='button';b.className='lyr';b.setAttribute('role','tab');b.style.setProperty('--i',i*.9);b.innerHTML='<span class="n">'+(i+1)+'</span><span class="nm">'+x[0]+'</span><span class="pd">'+x[1]+'</span>';b.addEventListener('click',function(){bs(i)});bl.appendChild(b);bb.push(b)});
+bs(1);
+/* ordering game */
+var next=0,order=[0,1,2,3,4,5],mix=[3,0,5,2,4,1];
+function gr(){next=0;$('gres').innerHTML='';$('gmsg').textContent='Что выполняется первым?';var g=$('gm');g.innerHTML='';
+mix.forEach(function(i){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=BS[i][0];b.addEventListener('click',function(){
+if(i===next){var li=document.createElement('li');li.textContent=BS[i][0];$('gres').appendChild(li);b.remove();next++;$('gmsg').textContent=next===6?'Верно, цепочка собрана полностью.':'Верно. Что дальше?'}
+else{b.classList.add('bad');$('gmsg').textContent='Пока не этот этап. Подумайте, что должно быть уже готово.';setTimeout(function(){b.classList.remove('bad')},350)}});g.appendChild(b)})}
+$('gr').addEventListener('click',gr);gr();
+})();
+</script>
+</body></html>

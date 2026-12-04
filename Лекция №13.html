@@ -1,0 +1,435 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Лекция 13. Защита данных и управление хранением: EFS, BitLocker, VSS, дедупликация</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#EBF0F7; --surface:#FFFFFF; --surface-2:#F4F7FC; --ink:#0D1630; --muted:#56627E; --line:#CFD7E6;
+  --signal:#078F83; --signal-soft:#D5F1EE; --packet:#E2580B; --packet-soft:#FDE6D8; --deep:#0D1630; --on-deep:#EAF0FF;
+  --f-display:'Unbounded','Onest',system-ui,sans-serif; --f-body:'Onest',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* HERO */
+.hero{position:relative;background:var(--deep);color:var(--on-deep);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.95}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 90% at 20% 40%,rgba(5,10,22,.88) 0%,rgba(5,10,22,.55) 55%,rgba(5,10,22,.15) 100%)}
+.hero .wrap{padding-block:clamp(56px,10vw,120px) clamp(48px,8vw,90px)}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6FE8D8}
+.tag i{width:9px;height:9px;border-radius:50%;background:#6FE8D8;box-shadow:0 0 0 0 rgba(111,232,216,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(111,232,216,0)}100%{box-shadow:0 0 0 0 rgba(111,232,216,0)}}
+.hero h1{font-size:clamp(2.1rem,6.4vw,4.9rem);font-weight:800;margin:.5em 0 .4em;max-width:17ch}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,#6FE8D8,#FFB366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:clamp(1rem,2.2vw,1.35rem);letter-spacing:0;color:#BCC8E4;margin-top:.9em;line-height:1.4;max-width:34em}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.meta span{font-family:var(--f-mono);font-size:13px;padding:7px 14px;border:1px solid rgba(180,200,255,.28);border-radius:999px;color:#D5DEF5;background:rgba(10,18,40,.5);backdrop-filter:blur(6px)}
+
+/* LAYOUT */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 40px}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}
+.toc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:14px}
+.toc a{display:flex;gap:12px;align-items:baseline;padding:9px 0 9px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.35;transition:.2s}
+.toc a span{font-family:var(--f-mono);font-size:12px}
+.toc a:hover{color:var(--ink)}
+.toc a.on{border-color:var(--signal);color:var(--ink);font-weight:600}
+.toc a:focus-visible,.chip:focus-visible,summary:focus-visible{outline:3px solid var(--packet);outline-offset:3px;border-radius:6px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:20;background:linear-gradient(90deg,var(--signal),var(--packet));transform-origin:left;transform:scaleX(0)}
+
+/* SECTIONS */
+section.sec{padding-block:0 84px;scroll-margin-top:24px}
+.sh{display:flex;align-items:flex-end;gap:22px;margin-bottom:34px;flex-wrap:wrap}
+.num{font-family:var(--f-display);font-weight:800;font-size:clamp(4.2rem,11vw,7.6rem);line-height:.8;color:transparent;-webkit-text-stroke:2px var(--signal);opacity:.9}
+.sh h2{font-size:clamp(1.55rem,3.6vw,2.5rem);font-weight:600;flex:1;min-width:min(100%,260px);padding-bottom:.1em}
+.sh .k{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--packet);font-weight:500;margin-bottom:.8em}
+.def{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(24px,4vw,40px);position:relative;overflow:hidden}
+.def::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(111,232,216,.35);box-shadow:0 0 0 30px rgba(111,232,216,.06),0 0 0 62px rgba(111,232,216,.04)}
+.def p{font-size:clamp(1.12rem,2.2vw,1.45rem);line-height:1.5;margin:0;max-width:34em;position:relative}
+.def p b{color:#6FE8D8;font-weight:500}
+.say{margin:26px 0 0;padding-left:20px;border-left:3px solid var(--packet);font-size:1.12rem}
+h3.sub{font-size:1.05rem;font-weight:600;margin:42px 0 18px;display:flex;align-items:center;gap:12px}
+h3.sub::after{content:"";height:1px;flex:1;background:var(--line)}
+.note{background:var(--surface-2);border:1px dashed var(--line);border-radius:14px;padding:16px 20px;font-size:15.5px;margin:22px 0 0}
+.note b{font-family:var(--f-mono);font-weight:500;color:var(--signal)}
+.callout{display:flex;gap:18px;align-items:center;background:var(--packet-soft);border-radius:var(--r);padding:22px 26px;margin-top:26px}
+.callout svg{flex:none;width:54px;height:54px}
+.callout p{margin:0;font-size:1.08rem}
+
+/* summary */
+.sum{background:var(--deep);color:var(--on-deep);border-radius:28px;padding:clamp(26px,5vw,56px);position:relative;overflow:hidden}
+.sum h2{font-size:clamp(1.5rem,3.4vw,2.3rem);margin-bottom:26px}
+.sum ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.sum li{padding:18px 20px;border:1px solid rgba(160,185,255,.25);border-radius:16px;background:rgba(255,255,255,.04);font-size:15.5px;line-height:1.5}
+.sum li b{display:block;font-family:var(--f-mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#6FE8D8;margin-bottom:6px}
+.qs{margin-top:34px;display:grid;gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 20px;transition:.2s}
+details[open]{border-color:var(--signal)}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-mono);font-size:22px;color:var(--signal);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding-bottom:18px;margin:0;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;padding-block:10px 56px}
+
+@media (max-width:1000px){.shell{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .callout{flex-direction:column;align-items:flex-start}
+  .num{-webkit-text-stroke-width:1.5px}
+  section.sec{padding-bottom:60px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* lecture 13 additions */
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.mcard .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:10px}
+.mcard h4{margin:0 0 .5em;font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.mcard p{margin:0;font-size:16px}
+.mcard.t{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 75%)}
+.mcard.t .k2{color:var(--signal)}
+.qlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}
+.qlist .qc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font-size:16px;position:relative}
+.qlist .qc::before{content:"?";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--packet-soft);color:var(--packet);font-family:var(--f-display);font-weight:800;margin-bottom:12px}
+
+.term{background:var(--deep);color:#CFE0FF;border-radius:14px;padding:18px 22px;font-family:var(--f-mono);font-size:14px;line-height:1.75;overflow-x:auto;margin:22px 0;white-space:pre}
+.term .p{color:#6FE8D8}.term .c{color:#8FA0C6}.term .o{color:#FFB366}
+
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{font:inherit;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;transition:.2s}
+.tab small{font-family:var(--f-mono);font-weight:400;color:var(--muted);margin-right:8px}
+.tab[aria-selected="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.tab[aria-selected="true"] small{color:#8FA0C6}
+.tab:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.tp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
+.tp[hidden]{display:none}
+.tp h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.tp .pd2{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:4px 12px;border-radius:999px;background:var(--signal-soft);color:var(--ink);border:1px solid var(--signal);margin:6px 0 14px}
+.tp p{font-size:16px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fields span{font-family:var(--f-mono);font-size:13px;padding:6px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:26px 0}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th{font-family:var(--f-mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:var(--muted);padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--f-display);font-weight:800;color:var(--c,var(--signal))}
+td.mono{font-family:var(--f-mono);font-size:13.5px}
+td.p{font-weight:600}
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+
+/* encryption compare */
+.encmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.encmp .en{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.encmp .en.f{background:linear-gradient(160deg,var(--signal-soft),var(--surface) 70%);border-color:var(--signal)}
+.encmp .en.d{background:linear-gradient(160deg,var(--packet-soft),var(--surface) 70%);border-color:var(--packet)}
+.encmp h5{margin:0 0 4px;font-family:var(--f-display);font-size:1.15rem;font-weight:600}
+.encmp .en.f h5{color:var(--signal)} .encmp .en.d h5{color:var(--packet)}
+.encmp small{font-family:var(--f-mono);font-size:12px;color:var(--muted);display:block;margin-bottom:12px;letter-spacing:.06em;text-transform:uppercase}
+.encmp ul{margin:0;padding-left:18px;font-size:14.5px}
+.encmp li{margin-bottom:5px}
+
+/* VSS diagram */
+.vssfig{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(20px,4vw,32px);margin:26px 0}
+.vssfig h4{margin:0 0 18px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.vssrow{display:flex;gap:6px;align-items:stretch;margin-bottom:8px;font-family:var(--f-mono);font-size:12.5px}
+.vssrow .blk{flex:1;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;text-align:center;padding:4px;line-height:1.25}
+.vssrow .blk.chg{background:var(--packet);color:#fff;border-color:var(--packet)}
+.vssrow .blk.diff{background:var(--signal-soft);border-color:var(--signal);color:var(--ink)}
+.vssrow .blk.diff b{display:block;font-size:11px;color:var(--signal)}
+.vsslegend{display:flex;flex-wrap:wrap;gap:16px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:12px}
+.vsslegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* dedup savings */
+.dedupdemo{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(20px,4vw,30px);margin:26px 0}
+.dedupdemo h4{margin:0 0 16px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.ddbar{display:flex;height:42px;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin:10px 0}
+.ddbar .seg1{background:var(--packet);display:grid;place-items:center;color:#fff;font-family:var(--f-mono);font-size:12.5px;font-weight:500;transition:width .4s}
+.ddbar .seg2{background:var(--signal);display:grid;place-items:center;color:#fff;font-family:var(--f-mono);font-size:12.5px;font-weight:500;transition:width .4s}
+.ddstat{display:flex;flex-wrap:wrap;gap:12px 24px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:10px}
+.ddstat b{color:var(--ink)}
+
+/* FSRM cards */
+.fsrmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:22px 0}
+.fsrmcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.fsrmcard .ic4{font-family:var(--f-display);font-weight:800;font-size:1.4rem;color:var(--signal);margin-bottom:6px}
+.fsrmcard h5{margin:0 0 4px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.fsrmcard .sub4{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);display:block;margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
+.fsrmcard p{margin:0;font-size:14.5px}
+
+/* ps commands */
+.pscmd{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:10px 0}
+.pscmd .cmd{font-family:var(--f-mono);font-size:14px;color:var(--signal);font-weight:500;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pscmd .cmd .pr{color:var(--packet)}
+.pscmd p{margin:0;font-size:15px;color:var(--muted)}
+
+@media (max-width:860px){
+  .encmp{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .cols2{grid-template-columns:minmax(0,1fr)}
+  .vssrow{font-size:11px}
+}
+</style>
+<div class="bar" id="bar"></div>
+<header class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="tag"><i></i>Лекция № 13 · Операционные системы и среды</span>
+    <h1>Защита данных и <em>управление хранением</em><small>EFS, BitLocker, теневые копии, дедупликация и FSRM: как данные шифруются, версионируются и экономятся на файловом сервере</small></h1>
+    <div class="meta"><span>EFS</span><span>BitLocker</span><span>VSS</span><span>Data Deduplication</span><span>FSRM</span><span>Квоты</span><span>Файловые экраны</span></div>
+  </div>
+</header>
+
+<div class="wrap shell">
+  <nav class="toc" aria-label="Содержание">
+    <b>Содержание</b>
+    <a href="#s1" data-s="s1"><span>01</span>Введение</a>
+    <a href="#s2" data-s="s2"><span>02</span>Шифрование: EFS и BitLocker</a>
+    <a href="#s3" data-s="s3"><span>03</span>Теневые копии (VSS)</a>
+    <a href="#s4" data-s="s4"><span>04</span>Дедупликация данных</a>
+    <a href="#s5" data-s="s5"><span>05</span>FSRM: квоты и экраны</a>
+    <a href="#s6" data-s="s6"><span>06</span>Итоги</a>
+  </nav>
+  <main>
+    <section class="sec" id="s1">
+      <div class="sh"><div class="num" aria-hidden="true">01</div><h2><span class="k">Вступление</span>Введение</h2></div>
+      <p>В лекции 9 мы разобрали права NTFS: кто и что может делать с файлом. В лекции 10 — диски, бэкапы и восстановление. Но остались вопросы, которые администратор файлового сервера решает каждый день: <b>как защитить сами данные</b>, если диск украдут; <b>как вернуть файл</b>, не разворачивая полный бэкап; <b>как сэкономить место</b>, когда одни и те же файлы лежат в сотнях копий; и <b>как не дать пользователям забить диск</b>.</p>
+      <div class="qlist">
+        <div class="qc">Чем EFS отличается от BitLocker и что выбрать для сервера?</div>
+        <div class="qc">Почему теневые копии занимают почти ноль места сразу после создания?</div>
+        <div class="qc">Как дедупликация ухитряется хранить сотни одинаковых файлов, не теряя ни одного?</div>
+        <div class="qc">Что делать, если пользователь «случайно» залил на сервер 2 ТБ видео?</div>
+      </div>
+      <div class="def"><p>Защита данных — это не одна технология, а <b>слои</b>: шифрование (EFS и BitLocker), версионирование (VSS), экономия места (дедупликация) и управление ростом (FSRM). Каждый слой решает свою задачу, и администратор должен понимать, <b>какой слой когда включать</b>.</p></div>
+      <p class="say">Сначала — шифрование на уровне файлов и томов, затем теневые копии, дедупликация и FSRM. В конце — итоги и самопроверка.</p>
+    </section>
+
+    <section class="sec" id="s2">
+      <div class="sh"><div class="num" aria-hidden="true">02</div><h2><span class="k">Шифрование</span>EFS и BitLocker: файл или том</h2></div>
+      <p>Обе технологии защищают данные «at rest» — на диске. Но работают на <b>разном уровне</b> и решают разные сценарии.</p>
+      <div class="encmp">
+        <div class="en f">
+          <h5>EFS</h5>
+          <small>Encrypting File System · уровень файлов</small>
+          <ul>
+            <li>Шифрует <b>отдельные файлы и папки</b> на NTFS.</li>
+            <li>Ключ привязан к <b>сертификату пользователя</b>[reference:0].</li>
+            <li>Прозрачно для приложений: пользователь открывает файл как обычно.</li>
+            <li>Не шифрует системные файлы и реестр[reference:1].</li>
+            <li>Требует резервной копии сертификата: без него данные не восстановить.</li>
+          </ul>
+        </div>
+        <div class="en d">
+          <h5>BitLocker</h5>
+          <small>BitLocker Drive Encryption · уровень томов</small>
+          <ul>
+            <li>Шифрует <b>весь том целиком</b>, включая ОС и служебные области[reference:3].</li>
+            <li>Защищает от кражи диска или сервера: без ключа данные недоступны.</li>
+            <li>Использует TPM, PIN, USB-ключ или Network Unlock[reference:4].</li>
+            <li>Network Unlock позволяет серверу автоматически загружаться в домене без ввода PIN[reference:5].</li>
+            <li>Доступен во всех редакциях Windows Server 2025[reference:6].</li>
+          </ul>
+        </div>
+      </div>
+      <h3 class="sub">Когда что выбирать</h3>
+      <div class="tw plain"><table style="min-width:680px"><thead><tr><th>Сценарий</th><th>Что подходит</th><th>Почему</th></tr></thead><tbody>
+        <tr><td>Ноутбук сотрудника с корпоративными данными</td><td>BitLocker</td><td>Диск может быть украден; шифрование всего тома закрывает и ОС, и файлы.</td></tr>
+        <tr><td>Общий файловый сервер с несколькими пользователями</td><td>EFS для отдельных конфиденциальных папок</td><td>Права NTFS разграничивают доступ, EFS добавляет защиту, если диск попадёт не в те руки.</td></tr>
+        <tr><td>Сервер в дата-центре, перезагружается по ночам</td><td>BitLocker + Network Unlock</td><td>Без PIN сервер загружается автоматически, но ключ выдаётся только в доверенной сети[reference:7].</td></tr>
+        <tr><td>Файлы, которые должны быть недоступны даже администратору сервера</td><td>EFS с сертификатом пользователя</td><td>Администратор без сертификата не прочитает файл (но может удалить — это важно).</td></tr>
+      </tbody></table></div>
+      <div class="term"><span class="c"># EFS: зашифровать папку и сделать резервную копию сертификата</span>
+<span class="p">PS&gt;</span> cipher /e "D:\Конфиденциально"
+<span class="p">PS&gt;</span> cipher /x:C:\Backup\efs-cert.pfx   <span class="c"># бэкап сертификата и ключа</span>
+<span class="c"># BitLocker: включить на томе данных и сохранить ключ в AD</span>
+<span class="p">PS&gt;</span> Enable-BitLocker -MountPoint "D:" -EncryptionMethod XtsAes256 -TpmProtector
+<span class="p">PS&gt;</span> Backup-BitLockerKeyProtector -MountPoint "D:" -KeyProtectorId (Get-BitLockerVolume D:).KeyProtector[0].KeyProtectorId</div>
+      <p class="note"><b>Главное правило EFS:</b> сертификат пользователя — это ключ к данным. Если сертификат потерян и нет резервной копии, файлы <b>невосстановимы</b>. В домене сертификаты можно публиковать в AD и настраивать агентов восстановления, но для небольшой среды проще сразу делать экспорт <span class="mono">.pfx</span>.</p>
+    </section>
+
+    <section class="sec" id="s3">
+      <div class="sh"><div class="num" aria-hidden="true">03</div><h2><span class="k">Версии файлов</span>Теневые копии тома (VSS)</h2></div>
+      <p><b>VSS</b> (Volume Shadow Copy Service) — служба, которая создаёт <b>согласованные снимки тома</b> в определённый момент времени. Именно на ней работают «Предыдущие версии» в Проводнике и точки восстановления.</p>
+      <div class="vssfig">
+        <h4>Как VSS экономит место</h4>
+        <div class="vssrow">
+          <div class="blk">Блок 1</div><div class="blk">Блок 2</div><div class="blk chg">Блок 3</div><div class="blk">Блок 4</div><div class="blk">Блок 5</div>
+        </div>
+        <div class="vssrow">
+          <div class="blk">Блок 1</div><div class="blk">Блок 2</div><div class="blk diff"><b>дифф-область</b>старое содержимое блока 3</div><div class="blk">Блок 4</div><div class="blk">Блок 5</div>
+        </div>
+        <div class="vsslegend"><span><i style="background:var(--packet)"></i>изменённый блок</span><span><i style="background:var(--signal-soft);border:1px solid var(--signal)"></i>сохранённая старая версия</span></div>
+      </div>
+      <p>VSS <b>не копирует весь том</b>. При создании снимка она запоминает состояние, а когда блок данных собираются изменить, <b>сначала переносит его старую версию в дифференциальную область</b> (diff area). Поэтому снимок создаётся почти мгновенно и сначала занимает минимум места. Со временем дифф-область растёт, и её размер ограничивают.</p>
+      <h3 class="sub">Где это видит пользователь</h3>
+      <div class="cols2">
+        <div class="mcard t"><span class="k2">Клиентский сценарий</span><h4>«Предыдущие версии»</h4><p>Правый клик по файлу или папке → «Свойства» → «Предыдущие версии». Пользователь сам возвращает случайно изменённый или удалённый файл, не обращаясь к администратору.</p></div>
+        <div class="mcard"><span class="k2">Серверный сценарий</span><h4>Бэкап без остановки служб</h4><p>VSS-совместимые приложения (SQL Server, Exchange) могут создавать снимок согласованно: база продолжает работать, а бэкап получает целостное состояние.</p></div>
+      </div>
+      <div class="term"><span class="c"># Посмотреть теневые копии тома</span>
+<span class="p">PS&gt;</span> vssadmin list shadows /for=D:
+<span class="c"># Создать теневую копию вручную (для теста)</span>
+<span class="p">PS&gt;</span> vssadmin create shadow /for=D:
+<span class="c"># Настроить расписание и лимит места через GUI: Свойства тома → Shadow Copies</span></div>
+      <p class="note"><b>VSS не заменяет резервную копию.</b> Если том выйдет из строя целиком, теневые копии пропадут вместе с ним. VSS — это <b>быстрый откат версий</b>, а не защита от отказа диска. Полный бэкап по-прежнему нужен (лекция 10).</p>
+    </section>
+
+    <section class="sec" id="s4">
+      <div class="sh"><div class="num" aria-hidden="true">04</div><h2><span class="k">Экономия места</span>Дедупликация данных</h2></div>
+      <p>На файловом сервере часто лежат <b>сотни копий одних и тех же файлов</b>: шаблоны, дистрибутивы, резервные копии виртуальных машин. Дедупликация находит одинаковые фрагменты и хранит их <b>в одном экземпляре</b>, а файлы ссылаются на общий блок.</p>
+      <div class="dedupdemo">
+        <h4>Сколько места возвращает дедупликация</h4>
+        <div class="ddbar">
+          <div class="seg1" id="ddRaw" style="width:100%">исходный объём</div>
+        </div>
+        <div class="ddbar">
+          <div class="seg1" id="ddUniq" style="width:40%">уникальные данные</div>
+          <div class="seg2" id="ddSaved" style="width:60%">сэкономлено</div>
+        </div>
+        <div class="ddstat"><span>Коэффициент: <b>2.5×</b></span><span>Экономия: <b>60%</b></span><span>Тип нагрузки: <b>общий файловый сервер</b></span></div>
+        <p style="font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:10px">Иллюстрация. Реальная экономия зависит от данных: на VHD-файлах Hyper-V она выше, на уже сжатых архивах — ниже.</p>
+      </div>
+      <h3 class="sub">Что нужно знать</h3>
+      <div class="tw plain"><table style="min-width:680px"><thead><tr><th>Параметр</th><th>Значение</th></tr></thead><tbody>
+        <tr><td>Поддерживаемые ФС</td><td>NTFS и ReFS (ReFS — начиная с Windows Server 2019)[reference:11]</td></tr>
+        <tr><td>Неподдерживаемые тома</td><td>Системный том, тома с несколькими уровнями хранения[reference:12]</td></tr>
+        <tr><td>Типы нагрузок</td><td>Hyper-V, Backup, General Purpose (общий файловый сервер)[reference:13]</td></tr>
+        <tr><td>Память</td><td>Ориентир: ~1 ГБ ОЗУ на 1 ТБ логических данных для максимальной производительности[reference:14]</td></tr>
+        <tr><td>Что не даёт эффекта</td><td>Уже сжатые файлы, мультимедиа, файлы меньше 32 КБ[reference:15]</td></tr>
+      </tbody></table></div>
+      <div class="term"><span class="c"># Оценить потенциальную экономию перед включением</span>
+<span class="p">PS&gt;</span> ddpeval.exe D:\Shares
+<span class="c"># Включить дедупликацию на томе</span>
+<span class="p">PS&gt;</span> Enable-DedupVolume -Volume D: -UsageType Default
+<span class="c"># Запустить оптимизацию вручную (вне расписания)</span>
+<span class="p">PS&gt;</span> Start-DedupJob -Volume D: -Type Optimization
+<span class="c"># Посмотреть статистику</span>
+<span class="p">PS&gt;</span> Get-DedupStatus -Volume D: | Format-List</div>
+      <p class="note"><b>Когда включать:</b> на файловых серверах с большим количеством повторяющихся данных, на томах Hyper-V и на серверах резервных копий. <b>Когда не включать:</b> на системном томе, на томах с интенсивной записью баз данных и на дисках, где свободного места и так достаточно. Дедупликация — это компромисс между местом и небольшой нагрузкой на ЦП при обращении к данным.</p>
+    </section>
+
+    <section class="sec" id="s5">
+      <div class="sh"><div class="num" aria-hidden="true">05</div><h2><span class="k">Порядок на файловом сервере</span>FSRM: квоты, экраны, отчёты</h2></div>
+      <p><b>FSRM</b> (File Server Resource Manager) — это роль файлового сервера, которая управляет <b>ростом данных</b>: сколько места можно занять, какие типы файлов запрещены, кто и что хранит. FSRM работает <b>только на NTFS</b>[reference:16].</p>
+      <div class="fsrmgrid">
+        <div class="fsrmcard"><div class="ic4">01</div><h5>Квоты</h5><span class="sub4">Quotas</span><p>Ограничивают место на томе или папке. Бывают <b>мягкие</b> (только уведомление) и <b>жёсткие</b> (запись блокируется). Шаблоны квот можно автоматически применять к новым папкам пользователей[reference:17].</p></div>
+        <div class="fsrmcard"><div class="ic4">02</div><h5>Файловые экраны</h5><span class="sub4">File Screens</span><p>Блокируют или аудируют файлы по <b>расширению или шаблону имени</b>. Типичный пример: запрет <span class="mono">*.iso</span>, <span class="mono">*.exe</span> или медиафайлов на общем томе[reference:18]. Может срабатывать уведомление администратору.</p></div>
+        <div class="fsrmcard"><div class="ic4">03</div><h5>Отчёты</h5><span class="sub4">Storage Reports</span><p>Показывают, <b>кто и что занимает место</b>: большие файлы, дубликаты, файлы по типам, владельцам. Отчёты можно запускать по расписанию[reference:19].</p></div>
+        <div class="fsrmcard"><div class="ic4">04</div><h5>Классификация и задачи</h5><span class="sub4">Classification & File Management</span><p>Помечают файлы свойствами (например, «конфиденциально») и запускают <b>запланированные действия</b>: уведомить владельца, переместить, удалить устаревшие данные[reference:20].</p></div>
+      </div>
+      <h3 class="sub">Как это выглядит на практике</h3>
+      <div class="tw plain"><table style="min-width:680px"><thead><tr><th>Задача</th><th>Настройка FSRM</th><th>Результат</th></tr></thead><tbody>
+        <tr><td>Каждому сотруднику — 10 ГБ на домашнюю папку</td><td>Шаблон квоты + Auto Apply Quota на родительскую папку</td><td>Новая папка автоматически получает лимит 10 ГБ.</td></tr>
+        <tr><td>Запретить загрузку ISO на общий том</td><td>Файловый экран на <span class="mono">*.iso</span>, активный</td><td>Пользователь получает отказ при копировании.</td></tr>
+        <tr><td>Понять, кто занял 1 ТБ</td><td>Отчёт «Files by Owner» или «Large Files»</td><td>Список файлов и владельцев, можно точечно разобраться.</td></tr>
+        <tr><td>Удалить файлы, не изменявшиеся 2 года</td><td>File Management Task с условием по дате</td><td>Задача уведомляет владельца или перемещает файлы в архив.</td></tr>
+      </tbody></table></div>
+      <div class="term"><span class="c"># Установка FSRM</span>
+<span class="p">PS&gt;</span> Install-WindowsFeature -Name FS-Resource-Manager -IncludeManagementTools
+<span class="c"># Создать шаблон квоты 10 ГБ</span>
+<span class="p">PS&gt;</span> New-FsrmQuotaTemplate -Name "Home-10GB" -Size 10GB -SoftLimit
+<span class="c"># Применить шаблон к папке</span>
+<span class="p">PS&gt;</span> New-FsrmQuota -Path "D:\Home\ivan" -Template "Home-10GB"
+<span class="c"># Создать файловый экран для ISO</span>
+<span class="p">PS&gt;</span> New-FsrmFileGroup -Name "Disk Images" -IncludePattern @("*.iso","*.img")
+<span class="p">PS&gt;</span> New-FsrmFileScreen -Path "D:\Shares" -IncludeGroup "Disk Images"</div>
+      <p class="note"><b>Порядок внедрения:</b> сначала <b>отчёты</b> — понять, что происходит. Потом <b>мягкие квоты</b> — предупредить. И только затем <b>жёсткие квоты и активные экраны</b>. Резкое включение блокировок без предупреждения пользователей создаёт поток заявок в поддержку[reference:21].</p>
+    </section>
+
+    <section class="sec" id="s6" style="padding-bottom:20px">
+      <div class="sum"><h2>Итоги лекции</h2><ul>
+        <li><b>EFS</b>Шифрует файлы и папки на NTFS. Ключ — сертификат пользователя. Без резервной копии сертификата данные не восстановить.</li>
+        <li><b>BitLocker</b>Шифрует весь том. Защищает от кражи диска. Network Unlock позволяет серверу загружаться без PIN в доверенной сети.</li>
+        <li><b>VSS</b>Создаёт снимки тома, сохраняя старые версии изменённых блоков в дифф-области. Основа «Предыдущих версий» и согласованного бэкапа.</li>
+        <li><b>Дедупликация</b>Хранит одинаковые фрагменты в одном экземпляре. Работает на NTFS и ReFS. Не для системного тома. Ориентир памяти: 1 ГБ на 1 ТБ.</li>
+        <li><b>FSRM</b>Квоты, файловые экраны, отчёты и задачи. Только на NTFS. Внедрять от отчётов к мягким лимитам, затем к жёстким.</li>
+        <li><b>Слои защиты</b>Права NTFS (кто), EFS/BitLocker (шифрование), VSS (версии), дедупликация (место), FSRM (порядок). Каждый слой решает свою задачу.</li>
+      </ul></div>
+      <h3 class="sub" style="margin-top:44px">Проверьте себя</h3>
+      <div class="qs">
+        <details><summary>Чем EFS принципиально отличается от BitLocker?</summary><p>EFS шифрует отдельные файлы и папки на NTFS и привязан к сертификату пользователя. BitLocker шифрует весь том целиком и защищает данные, если диск физически украдут. EFS — точечная защита, BitLocker — защита всего носителя.</p></details>
+        <details><summary>Почему теневые копии не занимают место сразу?</summary><p>VSS не копирует весь том при создании снимка. Она сохраняет только те блоки, которые <b>собираются изменить</b>, перенося их старую версию в дифференциальную область. Пока данные не меняются, снимок почти ничего не весит.</p></details>
+        <details><summary>Можно ли включить дедупликацию на системном томе?</summary><p>Нет. Дедупликация не поддерживается на системном томе и на томах с несколькими уровнями хранения. Её включают на отдельных томах данных: файловых, Hyper-V, резервных копий[reference:23].</p></details>
+        <details><summary>Зачем нужен FSRM, если есть права NTFS?</summary><p>Права NTFS отвечают на вопрос «кто может читать или писать». FSRM отвечает на вопрос «сколько можно занять и какие файлы вообще разрешены». Это управление <b>ростом и содержимым</b>, а не доступом. Они дополняют друг друга[reference:24].</p></details>
+        <details><summary>Что произойдёт, если потерять сертификат EFS?</summary><p>Зашифрованные файлы станут недоступны. Без резервной копии сертификата (или агента восстановления в домене) данные <b>невосстановимы</b>. Поэтому экспорт <span class="mono">.pfx</span> сразу после включения EFS — обязательная практика.</p></details>
+        <details><summary>VSS заменяет резервную копию?</summary><p>Нет. VSS — это быстрый откат версий файлов и согласованный снимок для бэкапа. Если том выйдет из строя целиком, теневые копии исчезнут вместе с ним. Полный бэкап на отдельный носитель по-прежнему обязателен (лекция 10).</p></details>
+      </div>
+    </section>
+    <footer>ЛЕКЦИЯ № 13 · ОПЕРАЦИОННЫЕ СИСТЕМЫ И СРЕДЫ</footer>
+  </main>
+</div>
+<script>(function(){/* progress + toc */
+  var bar=document.getElementById('bar');
+  function prog(){var h=document.documentElement;var m=h.scrollHeight-h.clientHeight;bar.style.transform='scaleX('+(m>0?Math.min(1,h.scrollTop/m):0)+')'}
+  addEventListener('scroll',prog,{passive:true});prog();
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('section.sec').forEach(function(s){io.observe(s)});
+  }
+  [].forEach.call(document.querySelectorAll('.tabs[data-g]'),function(g){
+    var key=g.dataset.g,ts=[].slice.call(g.querySelectorAll('.tab'));
+    ts.forEach(function(t){t.addEventListener('click',function(){
+      ts.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+      [].forEach.call(document.querySelectorAll('.tp[data-g="'+key+'"]'),function(p){p.hidden=p.dataset.t!==t.dataset.t})})})});
+
+  /* hero: encrypted data blocks */
+  var cv=document.getElementById('net'),cx=cv.getContext('2d'),W,H,L=[],dpr=Math.min(2,devicePixelRatio||1);
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COL=['#6FE8D8','#FFA24D','#8FB2FF','#F28BC4','#B9E37A'];
+  var seed=37;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function build(){
+    var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=W<600?4:6,gap=Math.min(70,H/(n+1));L=[];
+    for(var i=0;i<n;i++){
+      var y=H*.12+i*((H*.76)/(n-1||1)),bl=[],x=-rnd()*200;
+      while(x<W+300){var w=40+rnd()*150;bl.push({x:x,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)});x+=w+6}
+      L.push({y:y,v:.35+rnd()*.5,bl:bl});
+    }
+  }
+  function draw(step){
+    cx.clearRect(0,0,W,H);
+    var bh=Math.min(34,H/(L.length*2.1));
+    L.forEach(function(l){
+      cx.fillStyle='rgba(120,160,230,.10)';cx.fillRect(0,l.y+bh/2-1,W,1);
+      l.bl.forEach(function(b){
+        if(step)b.x-=l.v;
+        cx.globalAlpha=.55;cx.fillStyle=COL[b.c];
+        cx.beginPath();cx.roundRect?cx.roundRect(b.x,l.y-bh/2+bh/2,b.w,bh,7):cx.rect(b.x,l.y,b.w,bh);cx.fill();
+        cx.globalAlpha=.9;cx.fillStyle='rgba(5,10,22,.85)';cx.font='500 11px JetBrains Mono, monospace';
+        if(b.w>46)cx.fillText('ENC-'+b.id,b.x+10,l.y+bh/2+4+bh/2-bh/2);
+      });
+      cx.globalAlpha=1;
+      var last=l.bl[l.bl.length-1];
+      if(last.x+last.w<W+120){var w=40+rnd()*150;l.bl.push({x:last.x+last.w+6,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)})}
+      while(l.bl.length&&l.bl[0].x+l.bl[0].w<-20)l.bl.shift();
+    });
+  }
+  var raf=0;
+  function loop(){draw(true);raf=requestAnimationFrame(loop)}
+  build();draw(false);
+  if(!reduce){
+    var vis=true;
+    if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis&&!raf)raf=requestAnimationFrame(loop);if(!vis){cancelAnimationFrame(raf);raf=0}}).observe(cv)}
+    raf=requestAnimationFrame(loop);
+  }
+  var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){build();draw(false)},150)});
+})();</script>
+</body></html>

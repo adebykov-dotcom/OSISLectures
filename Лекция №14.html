@@ -1,0 +1,416 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Лекция 14. Мониторинг производительности и устранение неполадок</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#EBF0F7; --surface:#FFFFFF; --surface-2:#F4F7FC; --ink:#0D1630; --muted:#56627E; --line:#CFD7E6;
+  --signal:#078F83; --signal-soft:#D5F1EE; --packet:#E2580B; --packet-soft:#FDE6D8; --deep:#0D1630; --on-deep:#EAF0FF;
+  --f-display:'Unbounded','Onest',system-ui,sans-serif; --f-body:'Onest',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* HERO */
+.hero{position:relative;background:var(--deep);color:var(--on-deep);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.95}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 90% at 20% 40%,rgba(5,10,22,.88) 0%,rgba(5,10,22,.55) 55%,rgba(5,10,22,.15) 100%)}
+.hero .wrap{padding-block:clamp(56px,10vw,120px) clamp(48px,8vw,90px)}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6FE8D8}
+.tag i{width:9px;height:9px;border-radius:50%;background:#6FE8D8;box-shadow:0 0 0 0 rgba(111,232,216,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(111,232,216,0)}100%{box-shadow:0 0 0 0 rgba(111,232,216,0)}}
+.hero h1{font-size:clamp(2.1rem,6.4vw,4.9rem);font-weight:800;margin:.5em 0 .4em;max-width:17ch}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,#6FE8D8,#FFB366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:clamp(1rem,2.2vw,1.35rem);letter-spacing:0;color:#BCC8E4;margin-top:.9em;line-height:1.4;max-width:34em}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.meta span{font-family:var(--f-mono);font-size:13px;padding:7px 14px;border:1px solid rgba(180,200,255,.28);border-radius:999px;color:#D5DEF5;background:rgba(10,18,40,.5);backdrop-filter:blur(6px)}
+
+/* LAYOUT */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 40px}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}
+.toc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:14px}
+.toc a{display:flex;gap:12px;align-items:baseline;padding:9px 0 9px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.35;transition:.2s}
+.toc a span{font-family:var(--f-mono);font-size:12px}
+.toc a:hover{color:var(--ink)}
+.toc a.on{border-color:var(--signal);color:var(--ink);font-weight:600}
+.toc a:focus-visible,.chip:focus-visible,summary:focus-visible{outline:3px solid var(--packet);outline-offset:3px;border-radius:6px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:20;background:linear-gradient(90deg,var(--signal),var(--packet));transform-origin:left;transform:scaleX(0)}
+
+/* SECTIONS */
+section.sec{padding-block:0 84px;scroll-margin-top:24px}
+.sh{display:flex;align-items:flex-end;gap:22px;margin-bottom:34px;flex-wrap:wrap}
+.num{font-family:var(--f-display);font-weight:800;font-size:clamp(4.2rem,11vw,7.6rem);line-height:.8;color:transparent;-webkit-text-stroke:2px var(--signal);opacity:.9}
+.sh h2{font-size:clamp(1.55rem,3.6vw,2.5rem);font-weight:600;flex:1;min-width:min(100%,260px);padding-bottom:.1em}
+.sh .k{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--packet);font-weight:500;margin-bottom:.8em}
+.def{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(24px,4vw,40px);position:relative;overflow:hidden}
+.def::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(111,232,216,.35);box-shadow:0 0 0 30px rgba(111,232,216,.06),0 0 0 62px rgba(111,232,216,.04)}
+.def p{font-size:clamp(1.12rem,2.2vw,1.45rem);line-height:1.5;margin:0;max-width:34em;position:relative}
+.def p b{color:#6FE8D8;font-weight:500}
+.say{margin:26px 0 0;padding-left:20px;border-left:3px solid var(--packet);font-size:1.12rem}
+h3.sub{font-size:1.05rem;font-weight:600;margin:42px 0 18px;display:flex;align-items:center;gap:12px}
+h3.sub::after{content:"";height:1px;flex:1;background:var(--line)}
+.note{background:var(--surface-2);border:1px dashed var(--line);border-radius:14px;padding:16px 20px;font-size:15.5px;margin:22px 0 0}
+.note b{font-family:var(--f-mono);font-weight:500;color:var(--signal)}
+.callout{display:flex;gap:18px;align-items:center;background:var(--packet-soft);border-radius:var(--r);padding:22px 26px;margin-top:26px}
+.callout svg{flex:none;width:54px;height:54px}
+.callout p{margin:0;font-size:1.08rem}
+
+/* summary */
+.sum{background:var(--deep);color:var(--on-deep);border-radius:28px;padding:clamp(26px,5vw,56px);position:relative;overflow:hidden}
+.sum h2{font-size:clamp(1.5rem,3.4vw,2.3rem);margin-bottom:26px}
+.sum ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.sum li{padding:18px 20px;border:1px solid rgba(160,185,255,.25);border-radius:16px;background:rgba(255,255,255,.04);font-size:15.5px;line-height:1.5}
+.sum li b{display:block;font-family:var(--f-mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#6FE8D8;margin-bottom:6px}
+.qs{margin-top:34px;display:grid;gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 20px;transition:.2s}
+details[open]{border-color:var(--signal)}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-mono);font-size:22px;color:var(--signal);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding-bottom:18px;margin:0;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;padding-block:10px 56px}
+
+@media (max-width:1000px){.shell{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .callout{flex-direction:column;align-items:flex-start}
+  .num{-webkit-text-stroke-width:1.5px}
+  section.sec{padding-bottom:60px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* lecture 14 additions */
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.mcard .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:10px}
+.mcard h4{margin:0 0 .5em;font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.mcard p{margin:0;font-size:16px}
+.mcard.t{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 75%)}
+.mcard.t .k2{color:var(--signal)}
+.qlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}
+.qlist .qc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font-size:16px;position:relative}
+.qlist .qc::before{content:"?";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--packet-soft);color:var(--packet);font-family:var(--f-display);font-weight:800;margin-bottom:12px}
+
+.term{background:var(--deep);color:#CFE0FF;border-radius:14px;padding:18px 22px;font-family:var(--f-mono);font-size:14px;line-height:1.75;overflow-x:auto;margin:22px 0;white-space:pre}
+.term .p{color:#6FE8D8}.term .c{color:#8FA0C6}.term .o{color:#FFB366}
+
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{font:inherit;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;transition:.2s}
+.tab small{font-family:var(--f-mono);font-weight:400;color:var(--muted);margin-right:8px}
+.tab[aria-selected="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.tab[aria-selected="true"] small{color:#8FA0C6}
+.tab:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.tp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
+.tp[hidden]{display:none}
+.tp h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.tp .pd2{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:4px 12px;border-radius:999px;background:var(--signal-soft);color:var(--ink);border:1px solid var(--signal);margin:6px 0 14px}
+.tp p{font-size:16px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fields span{font-family:var(--f-mono);font-size:13px;padding:6px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:26px 0}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th{font-family:var(--f-mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:var(--muted);padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--f-display);font-weight:800;color:var(--c,var(--signal))}
+td.mono{font-family:var(--f-mono);font-size:13.5px}
+td.p{font-weight:600}
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+
+/* tools ladder */
+.toolslad{display:grid;gap:8px;margin:24px 0;padding:0;list-style:none;counter-reset:tt}
+.toolslad li{counter-increment:tt;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.toolslad li::before{content:counter(tt);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-family:var(--f-mono);font-size:14px;font-weight:500;color:#fff;background:var(--c,var(--signal))}
+.toolslad li.t1{--c:var(--signal)} .toolslad li.t2{--c:color-mix(in srgb,var(--signal) 60%,var(--packet))} .toolslad li.t3{--c:var(--packet)}
+.toolslad li b{display:block;font-size:15.5px}
+.toolslad li small{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.toolslad li .when{font-family:var(--f-mono);font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+
+/* counter cards */
+.counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:22px 0}
+.counter{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.counter b{display:block;font-family:var(--f-mono);font-size:12.5px;color:var(--signal);margin-bottom:4px;word-break:break-all}
+.counter .path{font-family:var(--f-mono);font-size:12px;color:var(--packet);margin-bottom:8px;display:block}
+.counter p{margin:0;font-size:14.5px}
+.counter .thr{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);margin-top:6px;display:block}
+
+/* baseline diagram */
+.baseline{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(20px,4vw,32px);margin:26px 0}
+.baseline h4{margin:0 0 18px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.blrow{display:flex;align-items:flex-end;gap:6px;height:120px;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--deep)}
+.blbar{flex:1;border-radius:6px 6px 0 0;background:var(--signal-soft);border:1px solid var(--signal);position:relative;min-height:8px;transition:.2s}
+.blbar.peak{background:var(--packet);border-color:var(--packet)}
+.blbar .lbl{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);font-family:var(--f-mono);font-size:10.5px;color:var(--muted);white-space:nowrap}
+.bllegend{display:flex;flex-wrap:wrap;gap:16px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:28px}
+.bllegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* sysinternals grid */
+.sysgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:22px 0}
+.syscard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.syscard .ic5{font-family:var(--f-display);font-weight:800;font-size:1.3rem;color:var(--signal);margin-bottom:6px}
+.syscard h5{margin:0 0 4px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.syscard .sub5{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);display:block;margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
+.syscard p{margin:0;font-size:14.5px}
+
+/* ps commands */
+.pscmd{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:10px 0}
+.pscmd .cmd{font-family:var(--f-mono);font-size:14px;color:var(--signal);font-weight:500;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pscmd .cmd .pr{color:var(--packet)}
+.pscmd p{margin:0;font-size:15px;color:var(--muted)}
+
+@media (max-width:860px){
+  .baseline .blrow{height:90px}
+}
+@media (max-width:720px){
+  .cols2{grid-template-columns:minmax(0,1fr)}
+  .toolslad li{grid-template-columns:auto 1fr}
+  .toolslad li .when{grid-column:2;justify-self:start}
+}
+</style>
+<div class="bar" id="bar"></div>
+<header class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="tag"><i></i>Лекция № 14 · Операционные системы и среды</span>
+    <h1>Мониторинг производительности и <em>устранение неполадок</em><small>PerfMon, Resource Monitor, Data Collector Sets, Sysinternals и ETW: как найти узкое место, а не гадать</small></h1>
+    <div class="meta"><span>PerfMon</span><span>Счётчики</span><span>Базовые линии</span><span>Data Collector Sets</span><span>Sysinternals</span><span>ETW</span><span>Диагностика загрузки</span></div>
+  </div>
+</header>
+
+<div class="wrap shell">
+  <nav class="toc" aria-label="Содержание">
+    <b>Содержание</b>
+    <a href="#s1" data-s="s1"><span>01</span>Введение</a>
+    <a href="#s2" data-s="s2"><span>02</span>Четыре инструмента</a>
+    <a href="#s3" data-s="s3"><span>03</span>Ключевые счётчики</a>
+    <a href="#s4" data-s="s4"><span>04</span>Базовые линии и DCS</a>
+    <a href="#s5" data-s="s5"><span>05</span>Sysinternals и ETW</a>
+    <a href="#s6" data-s="s6"><span>06</span>Диагностика загрузки</a>
+    <a href="#s7" data-s="s7"><span>07</span>Итоги</a>
+  </nav>
+  <main>
+    <section class="sec" id="s1">
+      <div class="sh"><div class="num" aria-hidden="true">01</div><h2><span class="k">Вступление</span>Введение</h2></div>
+      <p>В лекции 10 мы коротко прошли по инструментам мониторинга: Диспетчер задач, Монитор ресурсов, PerfMon. Теперь разбираем их <b>по-настоящему</b>: какие счётчики смотреть, как строить базовые линии, как записать проблему, которую никто не видит, и как найти процесс, который «держит файл» или «съел память».</p>
+      <div class="qlist">
+        <div class="qc">Сервер «тормозит» — с чего начать, чтобы не гадать и не перезагружать?</div>
+        <div class="qc">Чем Task Manager отличается от Resource Monitor и когда нужен PerfMon?</div>
+        <div class="qc">Что такое базовая линия и почему без неё любой отчёт бесполезен?</div>
+        <div class="qc">Как записать счётчики на ночь, чтобы поймать проблему, которая бывает раз в сутки?</div>
+      </div>
+      <div class="def"><p>Мониторинг производительности — это <b>последовательность</b>: сначала ресурс (что в дефиците), потом процесс (кто это делает), потом причина (почему). Инструменты — лишь способ пройти эту цепочку, а не замена мышлению.</p></div>
+      <p class="say">Сначала — обзор четырёх инструментов и их ролей, затем ключевые счётчики, базовые линии и Data Collector Sets, Sysinternals и ETW, и в конце — диагностика загрузки.</p>
+    </section>
+
+    <section class="sec" id="s2">
+      <div class="sh"><div class="num" aria-hidden="true">02</div><h2><span class="k">Кто за что отвечает</span>Четыре инструмента и их роли</h2></div>
+      <p>В Windows Server есть несколько встроенных инструментов мониторинга. Они <b>пересекаются, но не заменяют</b> друг друга. Задача администратора — использовать <b>самый простой инструмент</b>, который отвечает на текущий вопрос[reference:0].</p>
+      <ol class="toolslad">
+        <li class="t1"><span><b>Диспетчер задач (taskmgr)</b><small>Быстрый обзор: ЦП, память, диск, сеть, процессы</small></span><span class="when">«что сейчас?»</span></li>
+        <li class="t1"><span><b>Монитор ресурсов (resmon)</b><small>Детально по процессам: какой файл читает, какой порт слушает, кто нагружает диск</small></span><span class="when">«кто именно?»</span></li>
+        <li class="t2"><span><b>Performance Monitor (perfmon)</b><small>Исторические счётчики, базовые линии, Data Collector Sets, отчёты</small></span><span class="when">«что было?»</span></li>
+        <li class="t3"><span><b>Sysinternals (ProcExp, ProcMon)</b><small>Низкоуровневая диагностика: дескрипторы, DLL, файловые и реестровые операции</small></span><span class="when">«почему не работает?»</span></li>
+      </ol>
+      <div class="tw plain"><table style="min-width:720px"><thead><tr><th>Инструмент</th><th>Лучше всего для</th><th>Ограничение</th></tr></thead><tbody>
+        <tr><td>Task Manager</td><td>Быстрая проверка текущего состояния</td><td>Мало исторического контекста</td></tr>
+        <tr><td>Resource Monitor</td><td>Живая диагностика на уровне процессов</td><td>В основном «здесь и сейчас»</td></tr>
+        <tr><td>Performance Monitor</td><td>Исторические счётчики и базовые линии</td><td>Нужно правильно выбрать счётчики и окно сбора</td></tr>
+        <tr><td>Sysinternals</td><td>Причины сбоев: «доступ запрещён», «файл занят»</td><td>Требует понимания внутренних механизмов Windows</td></tr>
+      </tbody></table></div>
+      <p class="note"><b>Правило:</b> используйте <b>самый простой инструмент</b>, который отвечает на вопрос. Переходите к PerfMon, когда проблема <b>периодическая</b>, случается в часы пик или нужно <b>доказательство</b> перед расширением ресурсов[reference:1].</p>
+    </section>
+
+    <section class="sec" id="s3">
+      <div class="sh"><div class="num" aria-hidden="true">03</div><h2><span class="k">Что именно смотреть</span>Ключевые счётчики по ресурсам</h2></div>
+      <p>Счётчиков в Windows тысячи, но для повседневной диагностики достаточно нескольких. Главное — понимать, <b>на какой вопрос отвечает каждый</b>[reference:2].</p>
+      <h3 class="sub">ЦП</h3>
+      <div class="counters">
+        <div class="counter"><b>Processor Information(_Total)\% Processor Time</b><span class="path">CPU → % Processor Time → _Total</span><p>Общая загрузка ЦП. Отвечает на вопрос: «ЦП действительно занят во время инцидента?»</p><span class="thr">Ориентир: устойчиво >80% — повод разбираться; >90% — вероятное узкое место.</span></div>
+        <div class="counter"><b>System\Processor Queue Length</b><span class="path">System → Processor Queue Length</span><p>Сколько потоков ждут процессор. Если очередь растёт, ЦП не справляется, даже если загрузка кажется умеренной.</p><span class="thr">Ориентир: устойчиво > 2 на логическое ядро — признак давления.</span></div>
+        <div class="counter"><b>Process(*)\% Processor Time</b><span class="path">Process → % Processor Time → экземпляр процесса</span><p>Кто именно ест ЦП. Позволяет отделить полезную нагрузку от фонового процесса.</p><span class="thr">Смотрите на устойчивые значения, а не на одиночные всплески.</span></div>
+      </div>
+      <h3 class="sub">Память</h3>
+      <div class="counters">
+        <div class="counter"><b>Memory\Available MBytes</b><span class="path">Memory → Available MBytes</span><p>Свободная физическая память. Ключевой показатель, а не «сколько занято»: кэш может занимать много, но освобождаться по требованию[reference:3].</p><span class="thr">Ориентир: < 500 МБ на нагруженном сервере — риск активного пейджинга.</span></div>
+        <div class="counter"><b>Memory\Pages/sec</b><span class="path">Memory → Pages/sec</span><p>Интенсивность подкачки. Высокие значения означают, что система выгружает память на диск.</p><span class="thr">Ориентир: устойчиво > 20 — давление на память[reference:4].</span></div>
+        <div class="counter"><b>Process(*)\Private Bytes</b><span class="path">Process → Private Bytes</span><p>Память, уникальная для процесса (не разделяемая с другими). Лучший показатель «реального» потребления.</p><span class="thr">Сравнивайте с Working Set, чтобы не путать с кэшем.</span></div>
+      </div>
+      <h3 class="sub">Диск</h3>
+      <div class="counters">
+        <div class="counter"><b>PhysicalDisk(*)\Avg. Disk sec/Transfer</b><span class="path">PhysicalDisk → Avg. Disk sec/Transfer</span><p>Средняя задержка ввода-вывода. Главный признак проблем с хранилищем.</p><span class="thr">Ориентир: > 25 мс для HDD и > 10 мс для SSD — повод разбираться.</span></div>
+        <div class="counter"><b>PhysicalDisk(*)\Current Disk Queue Length</b><span class="path">PhysicalDisk → Current Disk Queue Length</span><p>Сколько запросов в очереди к диску. Растущая очередь — диск не успевает.</p><span class="thr">Ориентир: устойчиво > 2 на шпиндель — узкое место.</span></div>
+        <div class="counter"><b>Process(*)\IO Data Bytes/sec</b><span class="path">Process → IO Data Bytes/sec</span><p>Кто именно создаёт нагрузку на диск. В Resource Monitor это видно ещё и по файлам[reference:5].</p><span class="thr">Ищите процесс, а не «диск вообще».</span></div>
+      </div>
+      <h3 class="sub">Сеть</h3>
+      <div class="counters">
+        <div class="counter"><b>Network Interface(*)\Bytes Total/sec</b><span class="path">Network Interface → Bytes Total/sec</span><p>Пропускная способность адаптера. Помогает понять, упирается ли сервер в сеть.</p><span class="thr">Сравнивайте с шириной канала.</span></div>
+        <div class="counter"><b>Network Interface(*)\Output Queue Length</b><span class="path">Network Interface → Output Queue Length</span><p>Очередь на отправку. Растёт, когда сеть не успевает.</p><span class="thr">Ориентир: > 2 — возможен сетевой затор.</span></div>
+      </div>
+      <p class="note"><b>Не диагностируйте по одному замеру.</b> Один высокий всплеск ЦП или диска ничего не значит. Смотрите на <b>устойчивые значения</b> во время рабочей нагрузки, которая важна пользователям[reference:6].</p>
+    </section>
+
+    <section class="sec" id="s4">
+      <div class="sh"><div class="num" aria-hidden="true">04</div><h2><span class="k">История, а не снимок</span>Базовые линии и Data Collector Sets</h2></div>
+      <p>Снимок «прямо сейчас» почти бесполезен для разбора инцидента, который случился час назад. Нужна <b>базовая линия</b> — запись нормальной работы — и <b>запись проблемы</b>, чтобы сравнить.</p>
+      <div class="baseline">
+        <h4>Рабочий процесс мониторинга</h4>
+        <div class="blrow" aria-hidden="true">
+          <div class="blbar" style="height:30%"><span class="lbl">норма</span></div>
+          <div class="blbar" style="height:35%"><span class="lbl">норма</span></div>
+          <div class="blbar" style="height:28%"><span class="lbl">норма</span></div>
+          <div class="blbar peak" style="height:95%"><span class="lbl">пик</span></div>
+          <div class="blbar peak" style="height:88%"><span class="lbl">проблема</span></div>
+          <div class="blbar" style="height:32%"><span class="lbl">норма</span></div>
+        </div>
+        <div class="bllegend"><span><i style="background:var(--signal-soft);border:1px solid var(--signal)"></i>базовая линия</span><span><i style="background:var(--packet)"></i>инцидент</span></div>
+        <p style="margin-top:16px;font-size:15px;color:var(--muted)">Сначала записываем нормальную работу, затем — период проблемы. Сравнение показывает, какой ресурс изменился.</p>
+      </div>
+      <h3 class="sub">Data Collector Sets</h3>
+      <p><b>Data Collector Set (DCS)</b> — это набор счётчиков, который записывается в файл (обычно <span class="mono">.blg</span>) с заданным интервалом. Создаётся в графическом PerfMon или командой <span class="mono">logman.exe</span>[reference:7].</p>
+      <div class="term"><span class="c"># Создать DCS, который пишет ключевые счётчики каждые 15 секунд</span>
+<span class="p">cmd&gt;</span> logman create counter PerfLog-15Sec -si 00:00:15 -f bincirc -max 2048 ^
+  -c "\Processor Information(_Total)\% Processor Time" ^
+     "\Memory\Available MBytes" ^
+     "\Memory\Pages/sec" ^
+     "\PhysicalDisk(_Total)\Avg. Disk sec/Transfer" ^
+     "\System\Processor Queue Length"
+<span class="c"># Запустить и остановить запись</span>
+<span class="p">cmd&gt;</span> logman start PerfLog-15Sec
+<span class="p">cmd&gt;</span> logman stop PerfLog-15Sec
+<span class="c"># Открыть .blg в PerfMon для анализа</span></div>
+      <p class="note"><b>Ключевые решения при создании DCS:</b> <b>что</b> писать (минимальный набор счётчиков), <b>как часто</b> (15–60 секунд обычно достаточно), <b>куда</b> (не на тот же том, который диагностируете) и <b>как долго</b> (циклический файл, чтобы не забить диск)[reference:8].</p>
+      <p>После записи откройте <span class="mono">.blg</span> в PerfMon, добавьте счётчики и смотрите график за интересующий период. Именно так ловят проблемы, которые случаются ночью или в часы пик, когда никто не смотрит[reference:9].</p>
+    </section>
+
+    <section class="sec" id="s5">
+      <div class="sh"><div class="num" aria-hidden="true">05</div><h2><span class="k">Когда встроенных мало</span>Sysinternals и ETW</h2></div>
+      <p>Иногда PerfMon показывает <b>что</b> происходит, но не <b>почему</b>. Тогда на помощь приходят утилиты Sysinternals и трассировка ETW.</p>
+      <div class="sysgrid">
+        <div class="syscard"><div class="ic5">PE</div><h5>Process Explorer</h5><span class="sub5">расширенный диспетчер задач</span><p>Показывает дерево процессов, владельцев, загруженные DLL, открытые дескрипторы и подписи. Главный инструмент, когда нужно понять, <b>какой процесс держит файл или DLL</b>[reference:10].</p></div>
+        <div class="syscard"><div class="ic5">PM</div><h5>Process Monitor (ProcMon)</h5><span class="sub5">мониторинг файлов, реестра, сети</span><p>Захватывает в реальном времени операции с файлами, реестром, процессами и сетью с мощными фильтрами. Нужен, когда приложение падает или «не видит» файл, а логи молчат[reference:11].</p></div>
+        <div class="syscard"><div class="ic5">ETW</div><h5>Event Tracing for Windows</h5><span class="sub5">трассировка ядра и приложений</span><p>Низкоуровневый механизм трассировки. Позволяет записать <span class="mono">.etl</span>-файл и проанализировать его в Windows Performance Analyzer. Используется для глубокой диагностики задержек хранилища и ЦП[reference:12].</p></div>
+        <div class="syscard"><div class="ic5">WPR</div><h5>Windows Performance Recorder</h5><span class="sub5">обёртка над ETW</span><p>Позволяет записать профиль (CPU, Disk I/O, DPC/ISR) без ручной настройки провайдеров ETW. Результат открывается в Windows Performance Analyzer[reference:13].</p></div>
+      </div>
+      <div class="term"><span class="c"># Запустить трассировку ETW для диагностики диска (пример)</span>
+<span class="p">cmd&gt;</span> wpr -start DiskIO -start CPU
+<span class="c"># ... воспроизвести проблему ...</span>
+<span class="p">cmd&gt;</span> wpr -stop C:\Temp\trace.etl
+<span class="c"># Открыть trace.etl в Windows Performance Analyzer</span></div>
+      <p class="note"><b>Sysinternals — бесплатный набор от Microsoft.</b> Утилиты можно запускать прямо с <span class="mono">\\live.sysinternals.com\tools</span>, не устанавливая на сервер. Это удобно, когда нужно быстро что-то проверить, а ставить лишнее ПО на продакшн-сервер не хочется[reference:14].</p>
+    </section>
+
+    <section class="sec" id="s6">
+      <div class="sh"><div class="num" aria-hidden="true">06</div><h2><span class="k">Особый случай</span>Диагностика загрузки и типичные проблемы</h2></div>
+      <p>Медленная загрузка — отдельная категория. Здесь помогают журналы событий, трассировка загрузки и понимание того, что <b>Windows Server 2025 известен несколькими регрессиями</b>, которые исправлялись обновлениями[reference:15].</p>
+      <div class="tw plain"><table style="min-width:680px"><thead><tr><th>Симптом</th><th>Куда смотреть</th><th>Что делать</th></tr></thead><tbody>
+        <tr><td>Загрузка занимает часы</td><td>Журнал System, события загрузки</td><td>Проверить установленные обновления; известные регрессии WS2025 исправлялись KB[reference:16]</td></tr>
+        <tr><td>Высокая загрузка ЦП после входа</td><td>PerfMon: Processor Queue Length, Process(*)\% Processor Time</td><td>Найти процесс через Process Explorer; проверить задачи обслуживания</td></tr>
+        <tr><td>Диск активен на 100%</td><td>Resource Monitor → Disk; PerfMon: Avg. Disk sec/Transfer</td><td>Проверить дедупликацию, индексацию, антивирус, бэкап</td></tr>
+        <tr><td>Память «закончилась»</td><td>PerfMon: Available MBytes, Pages/sec</td><td>Проверить Private Bytes процессов; не путать кэш с утечкой</td></tr>
+        <tr><td>Сетевые таймауты</td><td>PerfMon: Output Queue Length; Resource Monitor → Network</td><td>Проверить ширину канала и процесс-источник трафика</td></tr>
+      </tbody></table></div>
+      <h3 class="sub">Быстрые команды для PowerShell</h3>
+      <div class="pscmd"><div class="cmd"><span class="pr">PS&gt;</span>Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 1 -MaxSamples 10</div><p>Снять несколько замеров ЦП подряд и посмотреть на устойчивое значение, а не на один всплеск.</p></div>
+      <div class="pscmd"><div class="cmd"><span class="pr">PS&gt;</span>Get-Process | Sort-Object WorkingSet -Descending | Select-Object -First 10 Name, @{N='MB';E={[math]::Round($_.WorkingSet/1MB,1)}}</div><p>Топ-10 процессов по потреблению памяти. Помогает быстро найти «тяжёлого» потребителя[reference:17].</p></div>
+      <div class="pscmd"><div class="cmd"><span class="pr">PS&gt;</span>Get-Counter -ListSet * | Where-Object CounterSetName -like '*Processor*'</div><p>Посмотреть доступные наборы счётчиков, если нужного не видно в PerfMon.</p></div>
+      <p class="note"><b>Если счётчики в PerfMon отображаются как GUID или «Can't load counters»</b> — это известная проблема регистрации PerfLib V2 в некоторых сборках Windows Server 2025. Обходной путь: перерегистрировать манифест через <span class="mono">unlodctr /m</span> и <span class="mono">lodctr /m</span>[reference:18].</p>
+    </section>
+
+    <section class="sec" id="s7" style="padding-bottom:20px">
+      <div class="sum"><h2>Итоги лекции</h2><ul>
+        <li><b>Инструменты</b>Task Manager → Resource Monitor → PerfMon → Sysinternals. От простого к сложному.</li>
+        <li><b>ЦП</b>Processor Time, Processor Queue Length, Process\% Processor Time. Смотрите на устойчивые значения.</li>
+        <li><b>Память</b>Available MBytes и Pages/sec важнее, чем «сколько занято». Кэш — не утечка.</li>
+        <li><b>Диск</b>Avg. Disk sec/Transfer и Current Disk Queue Length. Ищите процесс, а не «диск вообще».</li>
+        <li><b>История</b>Базовая линия + Data Collector Set. logman.exe для записи, PerfMon для анализа.</li>
+        <li><b>Глубина</b>Process Explorer (дескрипторы, DLL), Process Monitor (файлы, реестр), ETW/WPR (трассировка).</li>
+        <li><b>Загрузка</b>Журналы событий, известные регрессии WS2025, проверка обновлений.</li>
+      </ul></div>
+      <h3 class="sub" style="margin-top:44px">Проверьте себя</h3>
+      <div class="qs">
+        <details><summary>Чем Task Manager отличается от Resource Monitor?</summary><p>Task Manager даёт быстрый обзор текущего состояния: ЦП, память, диск, сеть и список процессов. Resource Monitor показывает <b>процесс-уровневую</b> детализацию: какой процесс читает какой файл, какие порты слушает, какие соединения держит. Когда нужно понять «кто именно это делает» — идут в Resource Monitor[reference:19].</p></details>
+        <details><summary>Почему Available MBytes важнее, чем «сколько памяти занято»?</summary><p>Windows активно использует свободную память как кэш. Высокое «занято» может означать полезный кэш, который освободится при необходимости. <b>Available MBytes</b> показывает реально доступную память. Если она падает ниже ~500 МБ на нагруженном сервере, система начинает активно использовать файл подкачки, и производительность падает[reference:20].</p></details>
+        <details><summary>Зачем нужна базовая линия?</summary><p>Без записи нормальной работы невозможно понять, что именно изменилось во время инцидента. Один снимок «прямо сейчас» не объясняет, что было час назад. Базовая линия + запись проблемы дают сравнение и доказательство перед расширением ресурсов[reference:21].</p></details>
+        <details><summary>Что такое Data Collector Set и как его создать?</summary><p>DCS — набор счётчиков, записываемых в файл с заданным интервалом. Создаётся в PerfMon (Data Collector Sets) или командой <span class="mono">logman create counter</span>. Позволяет записывать производительность, пока никто не смотрит, и анализировать потом[reference:22].</p></details>
+        <details><summary>Когда нужен Process Monitor, а не PerfMon?</summary><p>PerfMon показывает <b>метрики</b> (сколько, как часто, с какой задержкой). Process Monitor показывает <b>операции</b>: какой файл открывался, какой ключ реестра читался, с каким результатом. Если приложение падает или «не видит» файл, а метрики в норме — нужен ProcMon[reference:23].</p></details>
+        <details><summary>Сервер «тормозит», с чего начать?</summary><p>1) Task Manager — какой ресурс в дефиците (ЦП, память, диск, сеть). 2) Resource Monitor — какой процесс создаёт нагрузку. 3) PerfMon с базовой линией — если проблема периодическая. 4) Sysinternals — если нужно понять причину на низком уровне. Не начинать с перезагрузки, пока не найден ресурс[reference:24].</p></details>
+      </div>
+    </section>
+    <footer>ЛЕКЦИЯ № 14 · ОПЕРАЦИОННЫЕ СИСТЕМЫ И СРЕДЫ</footer>
+  </main>
+</div>
+<script>(function(){/* progress + toc */
+  var bar=document.getElementById('bar');
+  function prog(){var h=document.documentElement;var m=h.scrollHeight-h.clientHeight;bar.style.transform='scaleX('+(m>0?Math.min(1,h.scrollTop/m):0)+')'}
+  addEventListener('scroll',prog,{passive:true});prog();
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('section.sec').forEach(function(s){io.observe(s)});
+  }
+  [].forEach.call(document.querySelectorAll('.tabs[data-g]'),function(g){
+    var key=g.dataset.g,ts=[].slice.call(g.querySelectorAll('.tab'));
+    ts.forEach(function(t){t.addEventListener('click',function(){
+      ts.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+      [].forEach.call(document.querySelectorAll('.tp[data-g="'+key+'"]'),function(p){p.hidden=p.dataset.t!==t.dataset.t})})})});
+
+  /* hero: performance counter spikes */
+  var cv=document.getElementById('net'),cx=cv.getContext('2d'),W,H,L=[],dpr=Math.min(2,devicePixelRatio||1);
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COL=['#6FE8D8','#FFA24D','#8FB2FF','#F28BC4','#B9E37A'];
+  var seed=41;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function build(){
+    var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=W<600?4:6,gap=Math.min(70,H/(n+1));L=[];
+    for(var i=0;i<n;i++){
+      var y=H*.12+i*((H*.76)/(n-1||1)),bl=[],x=-rnd()*200;
+      while(x<W+300){var w=40+rnd()*150;bl.push({x:x,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)});x+=w+6}
+      L.push({y:y,v:.35+rnd()*.5,bl:bl});
+    }
+  }
+  function draw(step){
+    cx.clearRect(0,0,W,H);
+    var bh=Math.min(34,H/(L.length*2.1));
+    L.forEach(function(l){
+      cx.fillStyle='rgba(120,160,230,.10)';cx.fillRect(0,l.y+bh/2-1,W,1);
+      l.bl.forEach(function(b){
+        if(step)b.x-=l.v;
+        cx.globalAlpha=.55;cx.fillStyle=COL[b.c];
+        cx.beginPath();cx.roundRect?cx.roundRect(b.x,l.y-bh/2+bh/2,b.w,bh,7):cx.rect(b.x,l.y,b.w,bh);cx.fill();
+        cx.globalAlpha=.9;cx.fillStyle='rgba(5,10,22,.85)';cx.font='500 11px JetBrains Mono, monospace';
+        if(b.w>46)cx.fillText('CPU'+b.id,b.x+10,l.y+bh/2+4+bh/2-bh/2);
+      });
+      cx.globalAlpha=1;
+      var last=l.bl[l.bl.length-1];
+      if(last.x+last.w<W+120){var w=40+rnd()*150;l.bl.push({x:last.x+last.w+6,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)})}
+      while(l.bl.length&&l.bl[0].x+l.bl[0].w<-20)l.bl.shift();
+    });
+  }
+  var raf=0;
+  function loop(){draw(true);raf=requestAnimationFrame(loop)}
+  build();draw(false);
+  if(!reduce){
+    var vis=true;
+    if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis&&!raf)raf=requestAnimationFrame(loop);if(!vis){cancelAnimationFrame(raf);raf=0}}).observe(cv)}
+    raf=requestAnimationFrame(loop);
+  }
+  var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){build();draw(false)},150)});
+})();</script>
+</body></html>

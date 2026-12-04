@@ -1,0 +1,393 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Лекция 15. Безопасность Windows Server: защита учётных записей, приложений и инфраструктуры</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#EBF0F7; --surface:#FFFFFF; --surface-2:#F4F7FC; --ink:#0D1630; --muted:#56627E; --line:#CFD7E6;
+  --signal:#078F83; --signal-soft:#D5F1EE; --packet:#E2580B; --packet-soft:#FDE6D8; --deep:#0D1630; --on-deep:#EAF0FF;
+  --f-display:'Unbounded','Onest',system-ui,sans-serif; --f-body:'Onest',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* HERO */
+.hero{position:relative;background:var(--deep);color:var(--on-deep);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.95}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 90% at 20% 40%,rgba(5,10,22,.88) 0%,rgba(5,10,22,.55) 55%,rgba(5,10,22,.15) 100%)}
+.hero .wrap{padding-block:clamp(56px,10vw,120px) clamp(48px,8vw,90px)}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6FE8D8}
+.tag i{width:9px;height:9px;border-radius:50%;background:#6FE8D8;box-shadow:0 0 0 0 rgba(111,232,216,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(111,232,216,0)}100%{box-shadow:0 0 0 0 rgba(111,232,216,0)}}
+.hero h1{font-size:clamp(2.1rem,6.4vw,4.9rem);font-weight:800;margin:.5em 0 .4em;max-width:17ch}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,#6FE8D8,#FFB366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:clamp(1rem,2.2vw,1.35rem);letter-spacing:0;color:#BCC8E4;margin-top:.9em;line-height:1.4;max-width:34em}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.meta span{font-family:var(--f-mono);font-size:13px;padding:7px 14px;border:1px solid rgba(180,200,255,.28);border-radius:999px;color:#D5DEF5;background:rgba(10,18,40,.5);backdrop-filter:blur(6px)}
+
+/* LAYOUT */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 40px}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}
+.toc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:14px}
+.toc a{display:flex;gap:12px;align-items:baseline;padding:9px 0 9px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.35;transition:.2s}
+.toc a span{font-family:var(--f-mono);font-size:12px}
+.toc a:hover{color:var(--ink)}
+.toc a.on{border-color:var(--signal);color:var(--ink);font-weight:600}
+.toc a:focus-visible,.chip:focus-visible,summary:focus-visible{outline:3px solid var(--packet);outline-offset:3px;border-radius:6px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:20;background:linear-gradient(90deg,var(--signal),var(--packet));transform-origin:left;transform:scaleX(0)}
+
+/* SECTIONS */
+section.sec{padding-block:0 84px;scroll-margin-top:24px}
+.sh{display:flex;align-items:flex-end;gap:22px;margin-bottom:34px;flex-wrap:wrap}
+.num{font-family:var(--f-display);font-weight:800;font-size:clamp(4.2rem,11vw,7.6rem);line-height:.8;color:transparent;-webkit-text-stroke:2px var(--signal);opacity:.9}
+.sh h2{font-size:clamp(1.55rem,3.6vw,2.5rem);font-weight:600;flex:1;min-width:min(100%,260px);padding-bottom:.1em}
+.sh .k{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--packet);font-weight:500;margin-bottom:.8em}
+.def{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(24px,4vw,40px);position:relative;overflow:hidden}
+.def::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(111,232,216,.35);box-shadow:0 0 0 30px rgba(111,232,216,.06),0 0 0 62px rgba(111,232,216,.04)}
+.def p{font-size:clamp(1.12rem,2.2vw,1.45rem);line-height:1.5;margin:0;max-width:34em;position:relative}
+.def p b{color:#6FE8D8;font-weight:500}
+.say{margin:26px 0 0;padding-left:20px;border-left:3px solid var(--packet);font-size:1.12rem}
+h3.sub{font-size:1.05rem;font-weight:600;margin:42px 0 18px;display:flex;align-items:center;gap:12px}
+h3.sub::after{content:"";height:1px;flex:1;background:var(--line)}
+.note{background:var(--surface-2);border:1px dashed var(--line);border-radius:14px;padding:16px 20px;font-size:15.5px;margin:22px 0 0}
+.note b{font-family:var(--f-mono);font-weight:500;color:var(--signal)}
+.callout{display:flex;gap:18px;align-items:center;background:var(--packet-soft);border-radius:var(--r);padding:22px 26px;margin-top:26px}
+.callout svg{flex:none;width:54px;height:54px}
+.callout p{margin:0;font-size:1.08rem}
+
+/* summary */
+.sum{background:var(--deep);color:var(--on-deep);border-radius:28px;padding:clamp(26px,5vw,56px);position:relative;overflow:hidden}
+.sum h2{font-size:clamp(1.5rem,3.4vw,2.3rem);margin-bottom:26px}
+.sum ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.sum li{padding:18px 20px;border:1px solid rgba(160,185,255,.25);border-radius:16px;background:rgba(255,255,255,.04);font-size:15.5px;line-height:1.5}
+.sum li b{display:block;font-family:var(--f-mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#6FE8D8;margin-bottom:6px}
+.qs{margin-top:34px;display:grid;gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 20px;transition:.2s}
+details[open]{border-color:var(--signal)}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-mono);font-size:22px;color:var(--signal);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding-bottom:18px;margin:0;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;padding-block:10px 56px}
+
+@media (max-width:1000px){.shell{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .callout{flex-direction:column;align-items:flex-start}
+  .num{-webkit-text-stroke-width:1.5px}
+  section.sec{padding-bottom:60px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* lecture 15 additions */
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.mcard .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:10px}
+.mcard h4{margin:0 0 .5em;font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.mcard p{margin:0;font-size:16px}
+.mcard.t{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 75%)}
+.mcard.t .k2{color:var(--signal)}
+.qlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}
+.qlist .qc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font-size:16px;position:relative}
+.qlist .qc::before{content:"?";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--packet-soft);color:var(--packet);font-family:var(--f-display);font-weight:800;margin-bottom:12px}
+
+.term{background:var(--deep);color:#CFE0FF;border-radius:14px;padding:18px 22px;font-family:var(--f-mono);font-size:14px;line-height:1.75;overflow-x:auto;margin:22px 0;white-space:pre}
+.term .p{color:#6FE8D8}.term .c{color:#8FA0C6}.term .o{color:#FFB366}
+
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{font:inherit;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;transition:.2s}
+.tab small{font-family:var(--f-mono);font-weight:400;color:var(--muted);margin-right:8px}
+.tab[aria-selected="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.tab[aria-selected="true"] small{color:#8FA0C6}
+.tab:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.tp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
+.tp[hidden]{display:none}
+.tp h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.tp .pd2{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:4px 12px;border-radius:999px;background:var(--signal-soft);color:var(--ink);border:1px solid var(--signal);margin:6px 0 14px}
+.tp p{font-size:16px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fields span{font-family:var(--f-mono);font-size:13px;padding:6px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:26px 0}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th{font-family:var(--f-mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:var(--muted);padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--f-display);font-weight:800;color:var(--c,var(--signal))}
+td.mono{font-family:var(--f-mono);font-size:13.5px}
+td.p{font-weight:600}
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+
+/* threat model layers */
+.layers{display:grid;gap:8px;margin:24px 0}
+.layer{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:16px 20px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.layer .ln{font-family:var(--f-display);font-weight:800;font-size:1.3rem;color:var(--c,var(--signal));min-width:36px}
+.layer .lt b{display:block;font-size:15.5px}
+.layer .lt small{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.layer .lw{font-family:var(--f-mono);font-size:11.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.layer.l1{--c:var(--signal)} .layer.l2{--c:color-mix(in srgb,var(--signal) 55%,var(--packet))} .layer.l3{--c:var(--packet)}
+
+/* feature cards */
+.featsec{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:22px 0}
+.feat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.feat .ic6{font-family:var(--f-display);font-weight:800;font-size:1.35rem;color:var(--signal);margin-bottom:6px}
+.feat h5{margin:0 0 4px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.feat .sub6{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);display:block;margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
+.feat p{margin:0;font-size:14.5px}
+.feat.hl{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 78%)}
+.feat.hl .ic6{color:var(--signal)}
+
+/* audit table */
+.auditgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:22px 0}
+.auc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.auc .id{font-family:var(--f-mono);font-size:14px;font-weight:600;color:var(--signal);margin-bottom:2px}
+.auc .nm{font-weight:600;font-size:15px;margin-bottom:4px}
+.auc p{margin:0;font-size:14px;color:var(--muted)}
+
+/* ps commands */
+.pscmd{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:10px 0}
+.pscmd .cmd{font-family:var(--f-mono);font-size:14px;color:var(--signal);font-weight:500;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pscmd .cmd .pr{color:var(--packet)}
+.pscmd p{margin:0;font-size:15px;color:var(--muted)}
+
+@media (max-width:860px){
+  .layer{grid-template-columns:auto 1fr}
+  .layer .lw{grid-column:2;justify-self:start}
+}
+@media (max-width:720px){
+  .cols2{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<div class="bar" id="bar"></div>
+<header class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="tag"><i></i>Лекция № 15 · Операционные системы и среды</span>
+    <h1>Безопасность Windows Server: <em>учётные записи, приложения и инфраструктура</em><small>LAPS, Credential Guard, WDAC, аудит и обновления: как закрыть то, что осталось после прав доступа и групповых политик</small></h1>
+    <div class="meta"><span>LAPS</span><span>Credential Guard</span><span>WDAC и AppLocker</span><span>SMB и NTLM</span><span>Аудит</span><span>Security Baseline</span><span>Hotpatch</span></div>
+  </div>
+</header>
+
+<div class="wrap shell">
+  <nav class="toc" aria-label="Содержание">
+    <b>Содержание</b>
+    <a href="#s1" data-s="s1"><span>01</span>Введение</a>
+    <a href="#s2" data-s="s2"><span>02</span>Модель угроз и слои</a>
+    <a href="#s3" data-s="s3"><span>03</span>Защита учётных записей</a>
+    <a href="#s4" data-s="s4"><span>04</span>Контроль приложений</a>
+    <a href="#s5" data-s="s5"><span>05</span>Сеть и протоколы</a>
+    <a href="#s6" data-s="s6"><span>06</span>Аудит и обновления</a>
+    <a href="#s7" data-s="s7"><span>07</span>Итоги</a>
+  </nav>
+  <main>
+    <section class="sec" id="s1">
+      <div class="sh"><div class="num" aria-hidden="true">01</div><h2><span class="k">Финал блока</span>Введение</h2></div>
+      <p>Пятнадцать лекций мы собирали Windows по частям: ядро и API, установка, процессы и службы, пользователи и права, диски и сеть, домен и групповые политики, защита данных и мониторинг. Последняя лекция — о том, <b>что связывает всё это вместе</b>. Безопасность — не отдельная функция, а <b>свойство всей системы</b>: учётных записей, приложений, сети, обновлений и того, как мы наблюдаем за происходящим.</p>
+      <div class="qlist">
+        <div class="qc">Почему одинаковый локальный пароль администратора на всех серверах — главная дорога для атакующего?</div>
+        <div class="qc">Что делает Credential Guard и почему Pass-the-Hash перестаёт работать?</div>
+        <div class="qc">Чем WDAC отличается от AppLocker и что выбрать для сервера?</div>
+        <div class="qc">Как понять, что кто-то подбирает пароль, не читая терабайты логов вручную?</div>
+      </div>
+      <div class="def"><p>Безопасность сервера — это <b>эшелонированная защита</b>. Ни одна функция не спасает в одиночку. LAPS закрывает боковое перемещение, Credential Guard — кражу учётных данных, WDAC — запуск чужого кода, аудит — обнаружение, обновления — закрытие уязвимостей. Вместе они дают то, что называется <b>defense in depth</b>.</p></div>
+      <p class="say">Сначала — карта слоёв защиты, затем учётные записи, контроль приложений, сеть и протоколы, аудит и обновления. В конце — итоги и самопроверка.</p>
+    </section>
+
+    <section class="sec" id="s2">
+      <div class="sh"><div class="num" aria-hidden="true">02</div><h2><span class="k">Что и от чего защищаем</span>Модель угроз и слои защиты</h2></div>
+      <p>Прежде чем включать функции, полезно понять, <b>от каких атак</b> мы защищаемся. В серверной среде чаще всего встречаются три сценария: кража учётных данных, запуск вредоносного кода и боковое перемещение внутри сети.</p>
+      <div class="layers">
+        <div class="layer l1"><span class="ln">01</span><span class="lt"><b>Учётные записи и секреты</b><small>Кража хешей, билетов Kerberos, паролей локального администратора</small></span><span class="lw">LAPS · Credential Guard</span></div>
+        <div class="layer l2"><span class="ln">02</span><span class="lt"><b>Код и приложения</b><small>Запуск неразрешённых программ, скриптов, DLL, ransomware</small></span><span class="lw">WDAC · AppLocker</span></div>
+        <div class="layer l3"><span class="ln">03</span><span class="lt"><b>Сеть и протоколы</b><small>Слабые протоколы, NTLM-relay, SMB без подписи, открытые порты</small></span><span class="lw">SMB hardening · Firewall</span></div>
+        <div class="layer l1"><span class="ln">04</span><span class="lt"><b>Наблюдаемость</b><small>Обнаружение вторжения, разбор инцидента, доказательства</small></span><span class="lw">Advanced Audit · SIEM</span></div>
+        <div class="layer l2"><span class="ln">05</span><span class="lt"><b>Уязвимости</b><small>Незакрытые дыры в ОС и приложениях</small></span><span class="lw">Обновления · Hotpatch</span></div>
+      </div>
+      <p class="note"><b>Windows Server 2025 поднимает планку по умолчанию:</b> Credential Guard включается автоматически на подходящем оборудовании, а Security Baseline v2602 содержит более 350 предварительно настроенных параметров безопасности, сгруппированных по ролям сервера[reference:0]. Но baseline — это <b>отправная точка</b>, а не готовая защита: политики нужно применять осознанно и проверять в тестовой среде[reference:1].</p>
+    </section>
+
+    <section class="sec" id="s3">
+      <div class="sh"><div class="num" aria-hidden="true">03</div><h2><span class="k">Кто ты и что у тебя в токене</span>Защита учётных записей и секретов</h2></div>
+      <p>В лекции 9 мы разобрали SID, группы и токены. Теперь — как <b>защитить сами секреты</b>, на которых держится аутентификация: локальные пароли администраторов, хеши NTLM и билеты Kerberos.</p>
+      <div class="tabs" data-g="secacc" role="tablist">
+        <button class="tab" role="tab" data-t="a1" aria-selected="true">LAPS</button>
+        <button class="tab" role="tab" data-t="a2" aria-selected="false">Credential Guard</button>
+        <button class="tab" role="tab" data-t="a3" aria-selected="false">Protected Users и привилегии</button>
+      </div>
+      <div class="tp" data-g="secacc" data-t="a1"><h4>Windows LAPS</h4><span class="pd2">Local Administrator Password Solution</span>
+        <p><b>Проблема:</b> если на всех серверах одинаковый пароль локального администратора, атакующему достаточно украсть его на одной машине — и он получит доступ ко всем остальным. Это классический путь <b>бокового перемещения</b>.</p>
+        <p><b>Решение:</b> LAPS автоматически генерирует <b>уникальный пароль</b> для локальной учётной записи администратора на каждом компьютере и хранит его в Active Directory (или Entra ID), привязывая к объекту компьютера. Пароль регулярно меняется по политике[reference:2].</p>
+        <p>В Windows Server 2025 LAPS встроен и поддерживает <b>автоматическое управление учётной записью</b>: LAPS сам создаёт и удаляет управляемую локальную учётную запись, а не только меняет пароль существующей[reference:3].</p>
+        <div class="fields"><span>уникальный пароль на каждый сервер</span><span>хранение в AD</span><span>автоматическая ротация</span><span>защита от бокового перемещения</span></div>
+      </div>
+      <div class="tp" data-g="secacc" data-t="a2" hidden><h4>Credential Guard</h4><span class="pd2">защита хешей и билетов</span>
+        <p><b>Проблема:</b> при атаках Pass-the-Hash и Pass-the-Ticket злоумышленник не подбирает пароль, а перехватывает <b>хеш NTLM или билет Kerberos</b> и использует его для входа. Если секреты лежат в обычной памяти процесса, их может прочитать вредоносный код с правами администратора.</p>
+        <p><b>Решение:</b> Credential Guard изолирует секреты в <b>защищённой виртуальной среде</b> на основе виртуализации (VBS). Даже процесс с правами администратора не может прочитать хеши и билеты из защищённой области.</p>
+        <p>Начиная с Windows Server 2025, Credential Guard <b>включён по умолчанию</b> на доменных серверах (кроме контроллеров домена), которые соответствуют требованиям по оборудованию[reference:5].</p>
+        <div class="fields"><span>VBS</span><span>Pass-the-Hash</span><span>Pass-the-Ticket</span><span>включён по умолчанию</span></div>
+      </div>
+      <div class="tp" data-g="secacc" data-t="a3" hidden><h4>Protected Users и разделение привилегий</h4><span class="pd2">не держите всё в одном токене</span>
+        <p>Группа <b>Protected Users</b> в AD запрещает использование слабых протоколов (NTLM, CredSSP) для своих членов и ограничивает кэширование учётных данных. Это снижает ценность украденного токена.</p>
+        <p>Практика: <b>отдельные учётные записи</b> для администрирования и для повседневной работы. Администратор домена не должен читать почту и бродить по интернету с той же учётной записью, которая имеет права на весь домен[reference:6].</p>
+      </div>
+      <div class="term"><span class="c"># Проверить, включён ли Credential Guard</span>
+<span class="p">PS&gt;</span> Get-ComputerInfo | Select-Object DeviceGuardSecurityServicesRunning
+<span class="c"># Развернуть LAPS: расширить схему AD и выдать права компьютерам</span>
+<span class="p">PS&gt;</span> Update-LapsADSchema
+<span class="p">PS&gt;</span> Set-LapsADComputerSelfPermission -Identity "OU=Servers,DC=contoso,DC=com"
+<span class="c"># Получить пароль LAPS для конкретного сервера (нужны права)</span>
+<span class="p">PS&gt;</span> Get-LapsADPassword -Identity SRV01 -AsPlainText</div>
+      <p class="note"><b>Порядок внедрения LAPS:</b> сначала расширить схему AD, затем выдать компьютерам право на самостоятельную запись пароля, затем настроить GPO с политикой LAPS. Без расширения схемы пароли просто некуда будет сохранять.</p>
+    </section>
+
+    <section class="sec" id="s4">
+      <div class="sh"><div class="num" aria-hidden="true">04</div><h2><span class="k">Что разрешено запускать</span>Контроль приложений: WDAC и AppLocker</h2></div>
+      <p>Права доступа отвечают на вопрос «кто может открыть файл». Контроль приложений отвечает на другой вопрос: «<b>какой код вообще имеет право выполняться</b>». Это последний рубеж против ransomware и вредоносных скриптов.</p>
+      <div class="featsec">
+        <div class="feat hl"><div class="ic6">WDAC</div><h5>Windows Defender Application Control</h5><span class="sub6">рекомендуемый подход · уровень ядра</span><p>Принудительный список разрешённых приложений. Работает на уровне ядра, устойчивее к обходу, чем AppLocker. В Windows Server 2025 разворачивается через платформу <b>OSConfig</b> и PowerShell, поддерживает режимы <b>аудита</b> и <b>принуждения</b>[reference:7].</p></div>
+        <div class="feat"><div class="ic6">AL</div><h5>AppLocker</h5><span class="sub6">проверенный инструмент · уровень пользователя</span><p>Правила на основе пути, издателя или хеша файла. Хорошо работает для ограничения пользовательских приложений и скриптов, но не является полноценной заменой WDAC для защиты от целенаправленных атак[reference:8].</p></div>
+      </div>
+      <div class="tw plain"><table style="min-width:640px"><thead><tr><th>Критерий</th><th>WDAC</th><th>AppLocker</th></tr></thead><tbody>
+        <tr><td>Уровень</td><td>Ядро</td><td>Пользовательский режим</td></tr>
+        <tr><td>Управление</td><td>GPO, Intune, OSConfig</td><td>В основном GPO</td></tr>
+        <tr><td>Режим аудита</td><td>Да, через OSConfig</td><td>Да</td></tr>
+        <tr><td>Рекомендация Microsoft</td><td>Да, для новых развёртываний</td><td>Поддерживается, но не как основная защита</td></tr>
+      </tbody></table></div>
+      <p class="note"><b>Главное правило внедрения:</b> <b>сначала аудит, потом принуждение</b>. Включите политику в режиме аудита на две недели, посмотрите журнал <span class="mono">Microsoft-Windows-CodeIntegrity/Operational</span>, соберите список того, что реально запускается на сервере, и только потом переводите в режим блокировки[reference:9]. Принуждение без аудита почти гарантированно сломает работу служб и агентов резервного копирования[reference:10].</p>
+    </section>
+
+    <section class="sec" id="s5">
+      <div class="sh"><div class="num" aria-hidden="true">05</div><h2><span class="k">Сеть и протоколы</span>Что закрыть и что усилить</h2></div>
+      <p>Даже с защищёнными учётными записями и контролем приложений сервер остаётся уязвимым, если по сети ходят слабые протоколы. В лекции 10 мы касались брандмауэра; теперь — <b>протоколы аутентификации и SMB</b>.</p>
+      <div class="cols2">
+        <div class="mcard"><span class="k2">SMB</span><h4>Подпись и шифрование</h4><p>SMB без подписи позволяет атакующему внедриться в сеанс. В Security Baseline 2602 требования к подписи и шифрованию SMB обновлены и ужесточены[reference:11]. Проверьте: <span class="mono">Get-SmbServerConfiguration | Select RequireSecuritySignature</span>.</p></div>
+        <div class="mcard t"><span class="k2">NTLM</span><h4>Аудит и отказ</h4><p>NTLM — наследие, уязвимое к relay-атакам. Baseline 2602 расширяет аудит NTLM, чтобы обнаруживать попытки использования legacy-аутентификации[reference:12]. Полный отказ от NTLM возможен только после инвентаризации приложений, которые его требуют.</p></div>
+        <div class="mcard"><span class="k2">TLS</span><h4>Только современные версии</h4><p>TLS 1.0 и 1.1 должны быть отключены. Минимум — TLS 1.2, предпочтительно TLS 1.3[reference:13]. Это касается IIS, RDP, LDAPS и любых внутренних сервисов.</p></div>
+        <div class="mcard"><span class="k2">SMBv1</span><h4>Полностью выключить</h4><p>SMBv1 не должен использоваться нигде. Проверьте и отключите: <span class="mono">Set-SmbServerConfiguration -EnableSMB1Protocol $false</span>[reference:14].</p></div>
+      </div>
+      <p class="note"><b>Контроллеры домена — отдельная зона.</b> Они не должны иметь прямого доступа в интернет и должны стоять в выделенном сегменте сети с явными правилами брандмауэра[reference:15]. Если контроллер домена скомпрометирован, вся модель аутентификации домена считается скомпрометированной.</p>
+    </section>
+
+    <section class="sec" id="s6">
+      <div class="sh"><div class="num" aria-hidden="true">06</div><h2><span class="k">Видеть и закрывать</span>Аудит и обновления</h2></div>
+      <p>Защита без наблюдения — это половина защиты. Нужно <b>видеть</b>, что происходит, и <b>закрывать</b> уязвимости быстрее, чем их успеют использовать.</p>
+      <h3 class="sub">Продвинутая политика аудита</h3>
+      <p>В лекции 9 мы видели базовые события. В серверной среде включают <b>Advanced Audit Policy</b>: вход и выход, управление учётными записями, доступ к объектам, создание процессов с командной строкой, использование привилегий[reference:16]. Ключевые события, которые нужно собирать централизованно:</p>
+      <div class="auditgrid">
+        <div class="auc"><div class="id">4624</div><div class="nm">Успешный вход</div><p>Кто, откуда и каким способом вошёл. Основа для обнаружения аномалий.</p></div>
+        <div class="auc"><div class="id">4625</div><div class="nm">Неудачный вход</div><p>Подбор пароля. Серия 4625 с одного адреса — сигнал тревоги[reference:17].</p></div>
+        <div class="auc"><div class="id">4672</div><div class="nm">Особые привилегии</div><p>Вход с административными правами. Показывает, когда использовался повышенный токен.</p></div>
+        <div class="auc"><div class="id">4688</div><div class="nm">Создание процесса</div><p>С командной строкой. Позволяет увидеть, что именно запускалось, даже если приложение не логирует это само[reference:18].</p></div>
+        <div class="auc"><div class="id">4720 / 4732</div><div class="nm">Изменение учётных записей</div><p>Создание пользователя, добавление в группу. Признак закрепления атакующего.</p></div>
+        <div class="auc"><div class="id">1102</div><div class="nm">Очистка журнала</div><p>Кто-то удалил журнал безопасности. Само по себе — красный флаг.</p></div>
+      </div>
+      <div class="term"><span class="c"># Проверить действующую политику аудита</span>
+<span class="p">PS&gt;</span> auditpol /get /category:*
+<span class="c"># Включить аудит входа (успех и неудача)</span>
+<span class="p">cmd&gt;</span> auditpol /set /subcategory:"Logon" /success:enable /failure:enable
+<span class="c"># Найти все события 4625 за последний час</span>
+<span class="p">PS&gt;</span> Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625; StartTime=(Get-Date).AddHours(-1)} -MaxEvents 50</div>
+      <p class="note"><b>Не читайте логи вручную.</b> Настройте <b>пересылку событий</b> (Windows Event Forwarding) в центральный коллектор или SIEM. Тогда разбор инцидента не зависит от того, успел ли атакующий очистить журнал на конкретном сервере[reference:19].</p>
+      <h3 class="sub">Обновления и Hotpatch</h3>
+      <p>Уязвимости закрываются обновлениями, но серверы нельзя перезагружать в любое время. В Windows Server 2025 <b>Hotpatch</b> позволяет устанавливать обновления безопасности <b>без перезагрузки</b>. Изначально доступный для Datacenter: Azure Edition, hotpatch расширяется на машины Standard и Datacenter, подключённые к Azure Arc[reference:20]. Это критично для серверов с требованием непрерывной работы.</p>
+      <div class="pscmd"><div class="cmd"><span class="pr">PS&gt;</span>Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 10</div><p>Посмотреть последние установленные обновления. Для hotpatch-обновлений перезагрузка не требуется, но baseline-обновления всё равно нужно ставить в окно обслуживания.</p></div>
+    </section>
+
+    <section class="sec" id="s7" style="padding-bottom:20px">
+      <div class="sum"><h2>Итоги лекции</h2><ul>
+        <li><b>Слои</b>Учётные записи, код, сеть, наблюдаемость, обновления. Ни один слой не работает в одиночку.</li>
+        <li><b>LAPS</b>Уникальный пароль локального администратора на каждом сервере, хранение в AD, автоматическая ротация. Конец боковому перемещению.</li>
+        <li><b>Credential Guard</b>Изолирует хеши NTLM и билеты Kerberos в VBS. Включён по умолчанию в Windows Server 2025 на подходящем железе.</li>
+        <li><b>WDAC</b>Принудительный список разрешённых приложений на уровне ядра. Рекомендуемый подход; внедрять через аудит.</li>
+        <li><b>AppLocker</b>Проверенный инструмент для ограничения пользовательских приложений, но не замена WDAC.</li>
+        <li><b>Сеть</b>Подпись SMB, отказ от SMBv1 и NTLM, TLS 1.2+. Контроллеры домена — в отдельном сегменте.</li>
+        <li><b>Аудит</b>4624, 4625, 4672, 4688, 4720/4732, 1102. Централизованная пересылка событий.</li>
+        <li><b>Обновления</b>Security Baseline 2602 — отправная точка. Hotpatch снижает число перезагрузок на поддерживаемых конфигурациях.</li>
+      </ul></div>
+      <h3 class="sub" style="margin-top:44px">Проверьте себя</h3>
+      <div class="qs">
+        <details><summary>Почему одинаковый пароль локального администратора на всех серверах — критическая проблема?</summary><p>Атакующему достаточно скомпрометировать один сервер, получить локальный пароль администратора и использовать его на всех остальных. Это называется боковым перемещением. LAPS решает проблему, делая пароль уникальным на каждом компьютере и регулярно его меняя.</p></details>
+        <details><summary>Что именно защищает Credential Guard?</summary><p>Он изолирует в защищённой виртуальной среде (VBS) хеши NTLM, билеты Kerberos (TGT) и другие учётные данные, хранимые приложениями. Даже процесс с правами администратора не может их прочитать. Это блокирует Pass-the-Hash и Pass-the-Ticket.</p></details>
+        <details><summary>Чем WDAC отличается от AppLocker?</summary><p>WDAC работает на уровне ядра, устойчивее к обходу и рекомендуется Microsoft для новых развёртываний. AppLocker работает в пользовательском режиме и больше подходит для ограничения пользовательских приложений. Для серверов предпочтителен WDAC, хотя AppLocker всё ещё поддерживается.</p></details>
+        <details><summary>Почему политику контроля приложений сначала включают в режиме аудита?</summary><p>Принудительная блокировка без аудита почти гарантированно остановит работу служб, агентов резервного копирования, мониторинга или обновлений, которые не учтены в политике. Аудит показывает реальный список запускаемого кода, по которому строится точная политика.</p></details>
+        <details><summary>Зачем нужен Hotpatch, если обновления всё равно выходят?</summary><p>Hotpatch позволяет устанавливать обновления безопасности без перезагрузки. Для серверов с требованием непрерывной работы это означает, что уязвимость закрывается сразу, а не откладывается до окна обслуживания. На поддерживаемых конфигурациях это снижает количество простоев.</p></details>
+        <details><summary>Какие события аудита искать в первую очередь?</summary><p>4625 (неудачные входы — подбор пароля), 4624 (успешные входы — аномалии), 4672 (вход с особыми привилегиями), 4688 (создание процессов с командной строкой), 4720/4732 (изменение учётных записей и групп) и 1102 (очистка журнала). Эти события дают основу для обнаружения вторжения.</p></details>
+      </div>
+    </section>
+    <footer>ЛЕКЦИЯ № 15 · ОПЕРАЦИОННЫЕ СИСТЕМЫ И СРЕДЫ</footer>
+  </main>
+</div>
+<script>(function(){/* progress + toc */
+  var bar=document.getElementById('bar');
+  function prog(){var h=document.documentElement;var m=h.scrollHeight-h.clientHeight;bar.style.transform='scaleX('+(m>0?Math.min(1,h.scrollTop/m):0)+')'}
+  addEventListener('scroll',prog,{passive:true});prog();
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('section.sec').forEach(function(s){io.observe(s)});
+  }
+  [].forEach.call(document.querySelectorAll('.tabs[data-g]'),function(g){
+    var key=g.dataset.g,ts=[].slice.call(g.querySelectorAll('.tab'));
+    ts.forEach(function(t){t.addEventListener('click',function(){
+      ts.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+      [].forEach.call(document.querySelectorAll('.tp[data-g="'+key+'"]'),function(p){p.hidden=p.dataset.t!==t.dataset.t})})})});
+
+  /* hero: security shield pulses */
+  var cv=document.getElementById('net'),cx=cv.getContext('2d'),W,H,L=[],dpr=Math.min(2,devicePixelRatio||1);
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COL=['#6FE8D8','#FFA24D','#8FB2FF','#F28BC4','#B9E37A'];
+  var seed=47;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function build(){
+    var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=W<600?4:6,gap=Math.min(70,H/(n+1));L=[];
+    for(var i=0;i<n;i++){
+      var y=H*.12+i*((H*.76)/(n-1||1)),bl=[],x=-rnd()*200;
+      while(x<W+300){var w=40+rnd()*150;bl.push({x:x,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)});x+=w+6}
+      L.push({y:y,v:.35+rnd()*.5,bl:bl});
+    }
+  }
+  function draw(step){
+    cx.clearRect(0,0,W,H);
+    var bh=Math.min(34,H/(L.length*2.1));
+    L.forEach(function(l){
+      cx.fillStyle='rgba(120,160,230,.10)';cx.fillRect(0,l.y+bh/2-1,W,1);
+      l.bl.forEach(function(b){
+        if(step)b.x-=l.v;
+        cx.globalAlpha=.55;cx.fillStyle=COL[b.c];
+        cx.beginPath();cx.roundRect?cx.roundRect(b.x,l.y-bh/2+bh/2,b.w,bh,7):cx.rect(b.x,l.y,b.w,bh);cx.fill();
+        cx.globalAlpha=.9;cx.fillStyle='rgba(5,10,22,.85)';cx.font='500 11px JetBrains Mono, monospace';
+        if(b.w>46)cx.fillText('SEC-'+b.id,b.x+10,l.y+bh/2+4+bh/2-bh/2);
+      });
+      cx.globalAlpha=1;
+      var last=l.bl[l.bl.length-1];
+      if(last.x+last.w<W+120){var w=40+rnd()*150;l.bl.push({x:last.x+last.w+6,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)})}
+      while(l.bl.length&&l.bl[0].x+l.bl[0].w<-20)l.bl.shift();
+    });
+  }
+  var raf=0;
+  function loop(){draw(true);raf=requestAnimationFrame(loop)}
+  build();draw(false);
+  if(!reduce){
+    var vis=true;
+    if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis&&!raf)raf=requestAnimationFrame(loop);if(!vis){cancelAnimationFrame(raf);raf=0}}).observe(cv)}
+    raf=requestAnimationFrame(loop);
+  }
+  var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){build();draw(false)},150)});
+})();</script>
+</body></html>
