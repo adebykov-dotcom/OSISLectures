@@ -1,0 +1,985 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Лекция 5. Операционные системы и среды</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: blueprint-like lecture reader. Hero with live network graph, sticky section index at left, wide sections with outlined numerals and diagrams. */
+:root{
+  --bg:#EBF0F7; --surface:#FFFFFF; --surface-2:#F4F7FC; --ink:#0D1630; --muted:#56627E; --line:#CFD7E6;
+  --signal:#078F83; --signal-soft:#D5F1EE; --packet:#E2580B; --packet-soft:#FDE6D8; --deep:#0D1630; --on-deep:#EAF0FF;
+  --f-display:'Unbounded','Onest',system-ui,sans-serif; --f-body:'Onest',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- HERO ---------- */
+.hero{position:relative;background:var(--deep);color:var(--on-deep);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 90% at 20% 40%,rgba(5,10,22,.88) 0%,rgba(5,10,22,.55) 55%,rgba(5,10,22,.15) 100%)}
+.hero .wrap{padding-block:clamp(56px,10vw,120px) clamp(48px,8vw,90px)}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6FE8D8}
+.tag i{width:9px;height:9px;border-radius:50%;background:#6FE8D8;box-shadow:0 0 0 0 rgba(111,232,216,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(111,232,216,0)}100%{box-shadow:0 0 0 0 rgba(111,232,216,0)}}
+.hero h1{font-size:clamp(2.1rem,6.4vw,4.9rem);font-weight:800;margin:.5em 0 .4em;max-width:15ch}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,#6FE8D8,#FFB366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(1.05rem,2vw,1.3rem);max-width:46ch;color:#BCC8E4}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.meta span{font-family:var(--f-mono);font-size:13px;padding:7px 14px;border:1px solid rgba(180,200,255,.28);border-radius:999px;color:#D5DEF5;background:rgba(10,18,40,.5);backdrop-filter:blur(6px)}
+
+/* ---------- LAYOUT ---------- */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 40px}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}
+.toc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:14px}
+.toc a{display:flex;gap:12px;align-items:baseline;padding:9px 0 9px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.35;transition:.2s}
+.toc a span{font-family:var(--f-mono);font-size:12px}
+.toc a:hover{color:var(--ink)}
+.toc a.on{border-color:var(--signal);color:var(--ink);font-weight:600}
+.toc a:focus-visible,.chip:focus-visible,summary:focus-visible,.ringcard:focus-visible{outline:3px solid var(--packet);outline-offset:3px;border-radius:6px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:20;background:linear-gradient(90deg,var(--signal),var(--packet));transform-origin:left;transform:scaleX(0)}
+
+/* ---------- SECTIONS ---------- */
+section.sec{padding-block:0 84px;scroll-margin-top:24px}
+.sh{display:flex;align-items:flex-end;gap:22px;margin-bottom:34px;flex-wrap:wrap}
+.num{font-family:var(--f-display);font-weight:800;font-size:clamp(4.2rem,11vw,7.6rem);line-height:.8;color:transparent;-webkit-text-stroke:2px var(--signal);opacity:.9}
+.sh h2{font-size:clamp(1.55rem,3.6vw,2.5rem);font-weight:600;flex:1;min-width:min(100%,260px);padding-bottom:.1em}
+.sh .k{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--packet);font-weight:500;margin-bottom:.8em}
+.def{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(24px,4vw,40px);position:relative;overflow:hidden}
+.def::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(111,232,216,.35);box-shadow:0 0 0 30px rgba(111,232,216,.06),0 0 0 62px rgba(111,232,216,.04)}
+.def p{font-size:clamp(1.12rem,2.2vw,1.45rem);line-height:1.5;margin:0;max-width:34em;position:relative}
+.def p b{color:#6FE8D8;font-weight:500}
+.say{margin:26px 0 0;padding-left:20px;border-left:3px solid var(--packet);font-size:1.12rem}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:26px 0 8px}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;gap:14px;align-items:flex-start}
+.ex svg{flex:none;width:34px;height:34px}
+.ex p{margin:0;font-size:15.5px;line-height:1.45}
+h3.sub{font-size:1.05rem;font-weight:600;margin:42px 0 18px;display:flex;align-items:center;gap:12px}
+h3.sub::after{content:"";height:1px;flex:1;background:var(--line)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;counter-reset:t;padding:0;list-style:none;margin:0}
+.tasks li{counter-increment:t;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 20px 20px 20px;font-weight:500;position:relative;transition:transform .2s,border-color .2s}
+.tasks li::before{content:"";display:block;width:34px;height:4px;border-radius:2px;background:var(--signal);margin-bottom:14px}
+.tasks li:hover{transform:translateY(-3px);border-color:var(--signal)}
+
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,3vw,28px);margin:28px 0}
+.fig svg{display:block;width:100%;height:auto}
+.fig figcaption{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:14px;letter-spacing:.02em}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0}
+.panel{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.panel h4{margin:0 0 .6em;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+.panel.bad h4{color:var(--packet)} .panel.good{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 70%)} .panel.good h4{color:var(--signal)}
+.panel p{margin:0;font-size:16px}
+.callout{display:flex;gap:18px;align-items:center;background:var(--packet-soft);border-radius:var(--r);padding:22px 26px;margin-top:26px}
+.callout svg{flex:none;width:54px;height:54px}
+.callout p{margin:0;font-size:1.08rem}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.pill{font-size:15px;padding:9px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);display:inline-flex;gap:9px;align-items:center}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--signal)}
+.note{background:var(--surface-2);border:1px dashed var(--line);border-radius:14px;padding:16px 20px;font-size:15.5px;margin:22px 0 0}
+.note b{font-family:var(--f-mono);font-weight:500;color:var(--signal)}
+
+/* device cards */
+.devs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.dev{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:26px;display:flex;flex-direction:column;gap:6px}
+.dev .ic{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;margin-bottom:10px;background:var(--signal-soft)}
+.dev.r .ic{background:var(--packet-soft)}
+.dev h4{margin:0;font-family:var(--f-display);font-size:1.25rem;font-weight:600}
+.dev h4 small{display:block;font-family:var(--f-mono);font-weight:400;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.dev p{margin:.6em 0 0;font-size:16px}
+.dev .eg{margin-top:auto;padding-top:14px;font-size:14.5px;color:var(--muted);border-top:1px solid var(--line)}
+.dev p:first-of-type{margin-top:.9em}
+
+/* rings */
+.rings{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:34px;align-items:center}
+.ringsvg{width:100%;height:auto;display:block;max-width:440px;margin-inline:auto}
+.ringsvg .rg{cursor:pointer}
+.ringsvg .rg circle{fill:var(--surface);stroke:var(--line);stroke-width:1.5;transition:.25s}
+.ringsvg .rg text{fill:var(--muted);font-family:var(--f-mono);font-size:15px;font-weight:500;text-anchor:middle;transition:.25s;pointer-events:none}
+.ringsvg .rg.on circle{fill:var(--signal-soft);stroke:var(--signal);stroke-width:2.5}
+.ringsvg .rg.on text{fill:var(--ink)}
+.rlist{display:grid;gap:10px}
+.ringcard{text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:62px 1fr;gap:16px;align-items:start;transition:.2s}
+.ringcard .a{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--muted);padding-top:2px;transition:.2s}
+.ringcard strong{display:block;font-weight:600;font-size:15.5px}
+.ringcard span.d{display:block;font-size:14.5px;line-height:1.5;color:var(--muted);margin-top:3px}
+.ringcard.on{border-color:var(--signal);background:var(--signal-soft);transform:translateX(6px)}
+.ringcard.on .a{color:var(--signal)}
+.ringcard.on span.d{color:var(--ink)}
+.scale{display:flex;align-items:center;gap:12px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:18px;letter-spacing:.04em}
+.scale i{flex:1;height:2px;background:linear-gradient(90deg,var(--signal),var(--packet));position:relative;border-radius:2px}
+
+/* protocols */
+.map{display:grid;grid-template-columns:1fr auto 1fr;gap:10px 18px;align-items:stretch;margin:28px 0}
+.map .h{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.map .h.r{color:var(--signal)}
+.map .l,.map .r{padding:14px 18px;border-radius:14px;font-size:15.5px;display:flex;align-items:center}
+.map .l{background:var(--surface);border:1px solid var(--line)}
+.map .r{background:var(--signal-soft);border:1px solid var(--signal)}
+.map .arr{display:grid;place-items:center;color:var(--signal);font-family:var(--f-mono)}
+.chip{font:inherit;cursor:pointer;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 18px;font-family:var(--f-mono);font-size:15px;font-weight:500;transition:.2s}
+.chip:hover{border-color:var(--signal)}
+.chip[aria-pressed="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.pdesc{margin-top:16px;background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:22px 26px;min-height:92px;display:flex;gap:18px;align-items:center}
+.pdesc b{font-family:var(--f-display);font-size:1.5rem;color:#6FE8D8;font-weight:600}
+.pdesc p{margin:0;font-size:16px;color:#D1DBF2}
+
+/* summary */
+.sum{background:var(--deep);color:var(--on-deep);border-radius:28px;padding:clamp(26px,5vw,56px);position:relative;overflow:hidden}
+.sum h2{font-size:clamp(1.5rem,3.4vw,2.3rem);margin-bottom:26px}
+.sum ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.sum li{padding:18px 20px;border:1px solid rgba(160,185,255,.25);border-radius:16px;background:rgba(255,255,255,.04);font-size:15.5px;line-height:1.5}
+.sum li b{display:block;font-family:var(--f-mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#6FE8D8;margin-bottom:6px}
+.qs{margin-top:34px;display:grid;gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 20px;transition:.2s}
+details[open]{border-color:var(--signal)}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-mono);font-size:22px;color:var(--signal);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding-bottom:18px;margin:0;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;padding-block:10px 56px}
+
+/* svg shared */
+svg .ln{stroke:var(--line);stroke-width:2;fill:none}
+svg .ink{stroke:var(--ink);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .sig{stroke:var(--signal);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .pk{fill:var(--packet)}
+svg .box{fill:var(--surface-2);stroke:var(--ink);stroke-width:2}
+svg text{font-family:var(--f-mono);font-size:13px;fill:var(--muted)}
+svg text.t{fill:var(--ink);font-weight:500}
+.flow{stroke:var(--signal);stroke-width:2.5;fill:none;stroke-dasharray:6 8;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+
+@media (max-width:1000px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .toc{display:none}
+}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .duo,.devs,.rings{grid-template-columns:minmax(0,1fr)}
+  .map{grid-template-columns:minmax(0,1fr)}
+  .map .arr{transform:rotate(90deg);height:12px}
+  .map .h{display:none}
+  .callout{flex-direction:column;align-items:flex-start}
+  .num{-webkit-text-stroke-width:1.5px}
+  section.sec{padding-bottom:60px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* ===== lecture 2 additions ===== */
+.hero h1{max-width:18ch}
+.hero h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:clamp(1rem,2.2vw,1.35rem);letter-spacing:0;color:#BCC8E4;margin-top:.9em;line-height:1.4;max-width:34em}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.mcard .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:10px}
+.mcard h4{margin:0 0 .5em;font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.mcard p{margin:0;font-size:16px}
+.mcard.t{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 75%)}
+.mcard.t .k2{color:var(--signal)}
+.q{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--packet);border-radius:14px;padding:18px 22px;font-size:1.08rem;margin:22px 0}
+
+/* steps chain */
+.chain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0}
+.chain .st{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;position:relative}
+.chain .st b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);font-weight:500;display:block;margin-bottom:8px}
+.chain .st h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.chain .st p{margin:0;font-size:15px;color:var(--muted)}
+.chain .st::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);z-index:2;font-family:var(--f-mono);color:var(--muted);background:var(--bg);width:12px;text-align:center}
+.chain .st:last-child::after{display:none}
+.lyr,.chain .st,.pdu-pill,.lg i{--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.rules{display:grid;gap:10px;padding:0;margin:20px 0;list-style:none}
+.rules li{display:flex;gap:14px;padding:14px 18px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;font-size:16px}
+.rules li::before{content:"";flex:none;width:9px;height:9px;margin-top:.55em;border-radius:50%;background:var(--signal)}
+
+/* OSI explorer */
+.osi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:start}
+.lyrs{display:grid;gap:8px}
+.lyr{font:inherit;color:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:13px 16px;transition:.2s}
+.lyr .n{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--c)}
+.lyr .nm{font-weight:600;font-size:16px;line-height:1.25}
+.lyr .pd{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.lyr:hover{border-color:var(--c)}
+.lyr[aria-selected="true"]{background:color-mix(in srgb,var(--c) 13%,var(--surface));border-color:var(--c);transform:translateX(8px)}
+.lyr:focus-visible{outline:3px solid var(--packet);outline-offset:3px}
+.detail{position:sticky;top:calc(20px + env(safe-area-inset-top,0px));background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:28px;overflow:hidden;min-height:340px}
+.detail::before{content:attr(data-n);position:absolute;right:-6px;top:-30px;font-family:var(--f-display);font-weight:800;font-size:11rem;line-height:1;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--dc,#6FE8D8) 55%,transparent);opacity:.7;pointer-events:none}
+.detail .eyebrow{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dc,#6FE8D8);position:relative}
+.detail h3{font-size:1.7rem;font-weight:600;margin:.35em 0 .5em;position:relative}
+.detail p{color:#CBD6EE;position:relative;font-size:16px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;margin-top:18px;position:relative;align-items:baseline}
+.dl dt{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8FA0C6}
+.dl dd{margin:0;font-size:15.5px}
+.tg{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:3px 10px;margin:0 6px 6px 0;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(160,185,255,.25);color:#E8EEFF}
+.tg.pd{background:color-mix(in srgb,var(--dc,#6FE8D8) 22%,transparent);border-color:var(--dc,#6FE8D8)}
+.hint{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:14px}
+
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:26px 0}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th{font-family:var(--f-mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:var(--muted);padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--f-display);font-weight:800;color:var(--c,var(--signal))}
+td.mono{font-family:var(--f-mono);font-size:13.5px}
+td.p{font-weight:600}
+
+/* mapping */
+.mapg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(7,auto);gap:8px 22px;margin:26px 0;max-width:720px}
+.mapg .h{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;grid-row:auto}
+.mapg .o,.mapg .tc{border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:600;font-size:15.5px}
+.mapg .o{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.mapg .o b{font-family:var(--f-display);color:var(--c);font-weight:800}
+.mapg .tc{background:var(--signal-soft);border:1px solid var(--signal);justify-content:space-between}
+.mapg .tc small{font-family:var(--f-mono);font-weight:400;font-size:12px;color:var(--muted)}
+.mapg .tc.dash{background:transparent;border-style:dashed}
+
+/* encapsulation */
+.encbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:26px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:space-between;margin-bottom:26px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;border:0;color:var(--muted);background:transparent;border-radius:9px;padding:8px 16px;transition:.2s}
+.seg button[aria-pressed="true"]{background:var(--deep);color:#6FE8D8}
+.seg button:focus-visible,.dots button:focus-visible,.tab:focus-visible,.nav button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.dots{display:flex;gap:8px;align-items:center}
+.dots button{font:inherit;font-family:var(--f-mono);font-size:13px;cursor:pointer;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);transition:.2s}
+.dots button[aria-pressed="true"]{background:var(--packet);border-color:var(--packet);color:#fff;transform:scale(1.12)}
+.stage{min-height:190px;display:grid;place-items:center;overflow-x:auto;padding:8px 4px}
+.e{display:flex;align-items:stretch;gap:6px;padding:8px;border:2px solid var(--ec);border-radius:14px;background:color-mix(in srgb,var(--ec) 8%,transparent);transition:.35s}
+.e:not(.on){border-color:transparent;padding:0;gap:0;background:none}
+.e:not(.on)>.part{display:none}
+.e2{--ec:var(--packet)} .e3{--ec:color-mix(in srgb,var(--packet) 50%,var(--signal))} .e4{--ec:var(--signal)}
+.part{display:grid;place-items:center;text-align:center;font-family:var(--f-mono);font-size:12.5px;font-weight:500;padding:10px 12px;border-radius:9px;color:#fff;line-height:1.3;animation:pop .4s ease}
+.part.h2,.part.t2{background:var(--packet)} .part.h3{background:color-mix(in srgb,var(--packet) 50%,var(--signal))} .part.h4{background:var(--signal)}
+.part.dt{background:var(--deep);color:#6FE8D8;min-width:96px}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.bits{margin-top:18px;font-family:var(--f-mono);font-size:clamp(12px,2.4vw,15px);letter-spacing:.14em;color:var(--signal);word-break:break-all;text-align:center}
+.bits[hidden]{display:none}
+.estat{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px;margin-top:10px}
+.estat p{margin:0;flex:1;min-width:min(100%,260px);font-size:16px}
+.pdu-pill{--i:3;font-family:var(--f-mono);font-size:13px;padding:6px 14px;border-radius:999px;background:var(--deep);color:#6FE8D8;white-space:nowrap}
+.nav{display:flex;gap:8px}
+.nav button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.nav button:disabled{opacity:.4;cursor:default}
+
+/* tabs + fields */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{font:inherit;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;transition:.2s}
+.tab small{font-family:var(--f-mono);font-weight:400;color:var(--muted);margin-right:8px}
+.tab[aria-selected="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.tab[aria-selected="true"] small{color:#8FA0C6}
+.tp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
+.tp[hidden]{display:none}
+.tp h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.tp .pd2{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:4px 12px;border-radius:999px;background:var(--signal-soft);color:var(--ink);border:1px solid var(--signal);margin:6px 0 14px}
+.tp p{font-size:16px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fields span{font-family:var(--f-mono);font-size:13px;padding:6px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+.sw{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;margin:6px 0 10px}
+.sw button{font:inherit;font-family:var(--f-mono);font-size:13px;cursor:pointer;border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:8px}
+.sw button[aria-pressed="true"]{background:var(--signal);color:#fff}
+.ipg{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px;margin:14px 0;min-width:560px}
+.ipg div{padding:11px 8px;background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size:12.5px;text-align:center;line-height:1.25;display:grid;place-items:center}
+.ipg .a{grid-column:span 4}.ipg .b{grid-column:span 8}.ipg .c{grid-column:span 16}.ipg .d{grid-column:span 32}.ipg .f{grid-column:span 3}.ipg .g{grid-column:span 13}
+.ipg .hl{background:var(--signal-soft);border-color:var(--signal);font-weight:600}
+.ipg .pl{background:var(--deep);color:#6FE8D8;border-color:var(--deep);padding:18px}
+.ipg-s{overflow-x:auto}
+.ruler{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px;min-width:560px;font-family:var(--f-mono);font-size:10.5px;color:var(--muted);text-align:center}
+.ruler span:nth-child(1){grid-column:1/3;text-align:left}.ruler span:nth-child(2){grid-column:31/33;text-align:right}
+.frame{display:flex;gap:4px;min-width:600px;margin:14px 0}
+.frame div{padding:14px 10px;border-radius:9px;text-align:center;font-size:13px;line-height:1.3;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;gap:4px}
+.frame div small{font-family:var(--f-mono);color:var(--muted);font-size:11px}
+.frame .m{flex:1}.frame .et{flex:.7}.frame .pl{flex:3;background:var(--deep);color:#6FE8D8;border-color:var(--deep)}.frame .fc{flex:1;background:var(--packet);border-color:var(--packet);color:#fff}.frame .fc small{color:#FFE2D0}
+.media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.media div{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--surface-2);font-size:15px}
+.media svg{width:38px;height:38px;margin-bottom:8px;display:block}
+
+/* web example */
+.flowl{position:relative;display:grid;gap:14px;margin:26px 0;padding-left:34px}
+.flowl::before{content:"";position:absolute;left:12px;top:14px;bottom:14px;width:3px;border-radius:2px;background:linear-gradient(var(--signal),var(--packet))}
+.fs{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 22px}
+.fs::before{content:"";position:absolute;left:-30px;top:24px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:4px solid var(--c)}
+.fs{--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.fs b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);font-weight:500}
+.fs p{margin:.3em 0 0;font-size:16px}
+.fs code,.inl{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.fs .pdu-pill{margin-top:10px;display:inline-block;--i:var(--i)}
+
+.bens{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ben{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.ben svg{width:34px;height:34px;margin-bottom:12px}
+.ben h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.ben p{margin:0;font-size:15.5px;color:var(--muted)}
+.diag{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-family:var(--f-mono);font-size:12.5px}
+.diag span{padding:5px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink)}
+.diag i{font-style:normal;color:var(--muted)}
+
+@media (max-width:860px){
+  .osi{grid-template-columns:minmax(0,1fr)}
+  .detail{position:relative;top:0;order:-1}
+  .lyr[aria-selected="true"]{transform:none}
+  .detail::before{font-size:8rem}
+}
+@media (max-width:720px){
+  .cols2,.chain,.media{grid-template-columns:minmax(0,1fr)}
+  .chain .st::after{content:"↓";right:auto;left:50%;top:auto;bottom:-15px;transform:translateX(-50%)}
+  .mapg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+  .mapg .o,.mapg .tc{padding:10px 10px;font-size:13.5px}
+  .mapg .tc small{display:none}
+  .lyr{grid-template-columns:28px 1fr}
+  .lyr .pd{display:none}
+  .dl{grid-template-columns:1fr;gap:4px}
+  .dl dd{margin-bottom:10px}
+}
+
+/* ===== lecture 3 additions ===== */
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+.qlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}
+.qlist .qc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font-size:16px;position:relative}
+.qlist .qc::before{content:"?";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--packet-soft);color:var(--packet);font-family:var(--f-display);font-weight:800;margin-bottom:12px}
+.qlist .qc.a{border-color:var(--signal)}
+.stackmini{display:grid;gap:8px;max-width:520px;margin:20px 0}
+.stackmini div{padding:14px 18px;border-radius:12px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:15px;background:var(--surface);border:1px solid var(--line)}
+.stackmini div b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.08em}
+.stackmini .l2{border-left:6px solid var(--packet)}
+.stackmini .sub1{background:var(--signal-soft);border-color:var(--signal)}
+.stackmini .sub2{background:var(--packet-soft);border-color:var(--packet)}
+
+/* duplex */
+.duplex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.dx{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;font-size:14.5px}
+.dx svg{width:100%;height:46px;display:block;margin-bottom:8px}
+.dx b{display:block;font-weight:600;font-size:15px}
+.dx span{color:var(--muted);font-size:13.5px}
+.feat4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.feat4 .ben svg{width:30px;height:30px}
+.units{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.units span{font-family:var(--f-mono);font-size:13px;padding:4px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+
+/* MAC */
+.macbox{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(22px,4vw,40px);margin:24px 0}
+.macbox .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 4px;font-family:var(--f-mono);font-weight:500;font-size:clamp(1.25rem,5.4vw,3rem);letter-spacing:.02em}
+.macbox .by{padding:10px clamp(6px,1.6vw,16px);border-radius:10px}
+.macbox .o{background:rgba(45,212,191,.16);color:#6FE8D8;border:1px solid rgba(111,232,216,.5)}
+.macbox .n{background:rgba(255,162,77,.16);color:#FFB366;border:1px solid rgba(255,162,77,.5)}
+.macbox .sp{color:#8FA0C6;padding:0 2px}
+.macbox .br{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.macbox .br div{text-align:center;padding-top:12px;font-size:14px;color:#CBD6EE;border-top:3px solid}
+.macbox .br div b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.macbox .br .o2{border-color:#6FE8D8}.macbox .br .o2 b{color:#6FE8D8}
+.macbox .br .n2{border-color:#FFA24D}.macbox .br .n2 b{color:#FFA24D}
+.macbox .tgl{display:flex;justify-content:center;margin-top:22px}
+.macbox .seg{background:rgba(255,255,255,.07);border-color:rgba(160,185,255,.25)}
+.macbox .seg button{color:#9FB0D6;font-family:var(--f-mono)}
+.macbox .seg button[aria-pressed="true"]{background:#6FE8D8;color:#06201C}
+.bits48{text-align:center;font-family:var(--f-mono);font-size:12.5px;color:#8FA0C6;margin-top:16px;letter-spacing:.1em}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:6px 0 22px}
+.spec .mcard code{font-family:var(--f-mono);font-size:.9em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.id-card{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.id-card.p{background:linear-gradient(160deg,var(--signal-soft),var(--surface) 70%);border-color:var(--signal)}
+.id-card.m{background:linear-gradient(160deg,var(--packet-soft),var(--surface) 70%);border-color:var(--packet)}
+.id-card h4{margin:0 0 4px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.id-card .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:14px}
+.id-card p{margin:0;font-size:16px}
+
+/* ethernet speeds */
+.speeds{display:grid;gap:10px;margin:22px 0}
+.sp{display:grid;grid-template-columns:minmax(130px,200px) minmax(0,1fr);gap:8px 18px;align-items:center}
+.sp .nm{font-weight:600;font-size:15px;line-height:1.3}
+.sp .nm small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.sp .tr{height:38px;border-radius:10px;background:var(--surface);border:1px solid var(--line);position:relative;overflow:hidden}
+.sp .fl{height:100%;border-radius:9px;background:linear-gradient(90deg,var(--signal),color-mix(in srgb,var(--signal) 50%,var(--packet)));display:flex;align-items:center;justify-content:flex-end;padding-right:12px;font-family:var(--f-mono);font-size:13px;font-weight:500;color:#fff;white-space:nowrap}
+.sp .fl.s{padding-left:12px;justify-content:flex-start}
+.sp .fl.s span{color:var(--ink);position:absolute;left:calc(var(--w) + 10px)}
+.sp .fl.s{color:transparent}
+.scalenote{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* frame explorer */
+.fx{margin:24px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,3vw,28px)}
+.fxbar{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}
+.fxbar button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:10px;padding:16px 8px;min-width:78px;display:grid;gap:4px;text-align:center;transition:.2s;flex:var(--f) 1 0}
+.fxbar button b{font-size:13px;font-weight:600;line-height:1.2}
+.fxbar button small{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.fxbar button:hover{border-color:var(--signal)}
+.fxbar button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:#6FE8D8}
+.fxbar button[aria-pressed="true"] small{color:#8FA0C6}
+.fxbar button.pl{background:var(--signal-soft);border-color:var(--signal)}
+.fxbar button.pl[aria-pressed="true"]{background:var(--deep)}
+.fxbar button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.fxinfo{margin-top:16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;font-size:16px;min-height:52px}
+.fxinfo b{font-family:var(--f-display);font-weight:600;font-size:1.15rem}
+.fxinfo span.tg2{font-family:var(--f-mono);font-size:13px;padding:3px 10px;border-radius:8px;background:var(--packet-soft);color:var(--ink)}
+.fxbrace{display:flex;justify-content:space-between;gap:10px;font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:10px}
+.sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0}
+.sz{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.sz b{display:block;font-family:var(--f-display);font-size:2rem;font-weight:800;color:var(--signal);line-height:1}
+.sz b small{font-size:.9rem;font-weight:600;color:var(--muted);margin-left:6px}
+.sz span{display:block;margin-top:10px;font-size:15px;color:var(--muted)}
+.sz.m b{color:var(--packet)}
+.mtu{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.mtu span{flex:1;min-width:70px;text-align:center;font-family:var(--f-mono);font-size:12.5px;padding:12px 6px;border-radius:8px;background:var(--packet);color:#fff}
+.mtu span.big{flex:3;background:var(--deep);color:#6FE8D8}
+.steps3{counter-reset:s;display:grid;gap:10px;margin:16px 0;padding:0;list-style:none}
+.steps3 li{counter-increment:s;display:flex;gap:16px;align-items:center;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-size:16px}
+.steps3 li::before{content:counter(s);flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--signal);color:#fff;font-family:var(--f-mono);font-size:14px;font-weight:500}
+.steps3.o li::before{background:var(--packet)}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;margin:24px 0;align-items:start}
+.simcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(14px,2.5vw,24px)}
+.simcard h4{margin:0 0 12px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.simsvg{display:block;width:100%;height:auto}
+.simsvg .host rect{fill:var(--surface-2);stroke:var(--ink);stroke-width:2;transition:.25s}
+.simsvg .host text{text-anchor:middle}
+.simsvg .host.src rect{stroke:var(--packet);fill:var(--packet-soft)}
+.simsvg .host.ok rect{stroke:var(--signal);fill:var(--signal-soft)}
+.simsvg .host.no rect{stroke:var(--muted);stroke-dasharray:5 4}
+.simsvg .bd{font-size:12px;font-weight:600}
+.simsvg .lk{stroke:var(--line);stroke-width:3;fill:none;transition:.25s}
+.simsvg .lk.s{stroke:var(--packet);stroke-dasharray:7 8;animation:dash .8s linear infinite;stroke-width:4}
+.simsvg .lk.d{stroke:var(--signal);stroke-dasharray:7 8;animation:dash .8s linear infinite;stroke-width:4}
+.simsvg .lk.x{stroke:var(--muted);stroke-dasharray:3 8;animation:dash 1s linear infinite;stroke-width:3}
+.simctl{display:grid;gap:14px;margin-top:14px}
+.simctl .g{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.simctl label{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-width:78px}
+.btn{font:inherit;font-weight:600;font-size:15px;cursor:pointer;border:0;border-radius:12px;padding:12px 22px;background:var(--packet);color:#fff;transition:.2s}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.seg button:disabled{opacity:.3;cursor:default}
+.cam{width:100%;border-collapse:collapse;min-width:0;font-size:14px}
+.cam th,.cam td{padding:9px 10px}
+.cam td.mono{font-size:12.5px}
+.cam tr.new td{animation:hl 1.6s ease}
+@keyframes hl{0%,60%{background:var(--signal-soft)}100%{background:transparent}}
+.cam .emp td{color:var(--muted);font-style:italic;text-align:center;padding:18px 8px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:260px;overflow-y:auto}
+.log li{font-size:14px;line-height:1.45;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+.log li b{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:2px}
+.log li .t1{color:var(--packet)}.log li .t2{color:var(--signal)}.log li .t3{color:var(--muted)}
+.log li.hd{background:transparent;border:0;padding:4px 0 0;font-family:var(--f-mono);font-size:12px;color:var(--ink);font-weight:600}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:6px 0}
+.cast .mcard code,.mcard code.mc{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;word-break:break-all}
+.cast svg{width:100%;height:70px;display:block;margin-bottom:12px}
+.vl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:16px 0 8px;max-width:520px}
+.vl div{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;font-family:var(--f-mono);font-size:13px;font-weight:500;color:#fff}
+.vl .v1{background:var(--signal)}.vl .v2{background:var(--packet)}
+.vlcap{display:flex;gap:16px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.vlcap i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+
+/* wifi + hops */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:6px 0 4px}
+.modes .mcard svg{width:100%;height:110px;display:block;margin-bottom:12px}
+.hops{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin:20px 0}
+.hop{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.hop h5{margin:0 0 12px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.hop dl{margin:0;display:grid;gap:8px}
+.hop dl div{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;padding:8px 12px;border-radius:9px;background:var(--surface-2)}
+.hop dt{color:var(--muted);font-family:var(--f-mono);font-size:12.5px}
+.hop dd{margin:0;font-weight:600;text-align:right}
+.hop .chg{background:var(--packet-soft);outline:1px solid var(--packet)}
+.hop .same{background:var(--signal-soft);outline:1px solid var(--signal)}
+.hops .ar{display:grid;place-items:center;font-family:var(--f-mono);color:var(--muted);text-align:center;font-size:12px;gap:4px}
+.hops .ar b{font-size:1.4rem;color:var(--signal)}
+
+@media (max-width:860px){
+  .sim{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:720px){
+  .compare,.modes,.duplex{grid-template-columns:minmax(0,1fr)}
+  .hops{grid-template-columns:minmax(0,1fr)}
+  .hops .ar{transform:rotate(90deg);height:30px}
+  .sp{grid-template-columns:minmax(0,1fr)}
+  .macbox .br{grid-template-columns:minmax(0,1fr)}
+}
+.steps3 li{display:block;position:relative;padding-left:66px;min-height:62px;display:flex;align-items:center}
+.steps3 li>*{display:inline}
+.steps3 li{display:block}
+.steps3 li::before{position:absolute;left:18px;top:50%;transform:translateY(-50%)}
+.steps3 li{padding-top:16px;padding-bottom:16px}
+/* ===== OS lecture 1 additions ===== */
+.hero h1{max-width:17ch}
+.hero canvas{opacity:.95}
+.term{background:var(--deep);color:#CFE0FF;border-radius:14px;padding:18px 22px;font-family:var(--f-mono);font-size:14px;line-height:1.75;overflow-x:auto;margin:22px 0;white-space:pre}
+.term .p{color:#6FE8D8}.term .c{color:#8FA0C6}.term .o{color:#FFB366}
+.abs td:nth-child(2){font-family:var(--f-mono);font-size:13px;color:var(--muted);width:44px;text-align:center}
+.abs td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+.abs td:last-child{font-weight:600;color:var(--signal)}
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+
+/* ring diagram */
+.ringsx{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center;margin:26px 0}
+.ringsx svg{width:100%;height:auto;max-width:320px;display:block;margin-inline:auto}
+.ringsx svg .r0{fill:var(--packet-soft);stroke:var(--packet);stroke-width:2}
+.ringsx svg .r3{fill:var(--signal-soft);stroke:var(--signal);stroke-width:2}
+.ringsx svg .r12{fill:var(--surface-2);stroke:var(--line);stroke-width:2;stroke-dasharray:5 5}
+.ringsx svg text.rt{font-family:var(--f-display);font-weight:800;font-size:13px;fill:var(--ink);text-anchor:middle}
+.ringsx svg text.rs{font-size:11px;text-anchor:middle}
+
+/* syscall simulator */
+.sysbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:26px 0}
+.sysbox .ctl{margin-bottom:6px}
+.modebar{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:18px 0 4px}
+.modebar div{padding:13px 16px;text-align:center;font-family:var(--f-mono);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);transition:.3s}
+.modebar div.on.u{background:var(--signal);color:#fff}
+.modebar div.on.k{background:var(--packet);color:#fff}
+.ssteps{list-style:none;padding:0;margin:16px 0;display:grid;gap:8px}
+.ssteps li{--c:var(--signal);display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);opacity:.55;transition:.25s}
+.ssteps li.k{--c:var(--packet)}
+.ssteps li.done{opacity:.9}
+.ssteps li.cur{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface));transform:translateX(6px)}
+.ssteps .no{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-family:var(--f-mono);font-size:13px;font-weight:500}
+.ssteps .tx{font-size:15.5px;line-height:1.45}
+.ssteps .md{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--c);white-space:nowrap}
+.apis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.apis div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:14.5px}
+.apis b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:4px}
+.apis code{font-family:var(--f-mono);font-size:13.5px;color:var(--ink)}
+.stepnav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.stepnav button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 16px}
+.stepnav button.go{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.stepnav button:disabled{opacity:.4;cursor:default}
+.stepnav button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.stepnav span{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* kernel architectures */
+.arch{display:grid;gap:10px;margin:6px 0 18px}
+.az{border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.az.u{background:var(--signal-soft);border-color:var(--signal)}
+.az.k{background:var(--packet-soft);border-color:var(--packet)}
+.az.hw{background:var(--surface-2);text-align:center;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.az h5{margin:0 0 10px;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;color:var(--muted)}
+.mods{display:flex;flex-wrap:wrap;gap:8px}
+.mods span{padding:8px 12px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.az.k .mods span{border-color:var(--packet)}
+.az.u .mods span{border-color:var(--signal)}
+.mods span.big{flex:1 1 100%;text-align:center;font-weight:600}
+.archnote{font-size:15.5px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 4px}
+.pc div{border-radius:14px;padding:16px 18px;font-size:15px}
+.pc .p{background:var(--signal-soft);border:1px solid var(--signal)}
+.pc .m{background:var(--packet-soft);border:1px solid var(--packet)}
+.pc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;margin-bottom:4px}
+.pc .p b{color:var(--signal)}.pc .m b{color:var(--packet)}
+
+/* timeline */
+.tl{display:grid;gap:12px;margin:20px 0}
+.tli{--c:var(--signal);display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;align-items:start}
+.tli.e2{--c:color-mix(in srgb,var(--packet) 50%,var(--signal))}
+.tli.e3{--c:var(--packet)}
+.tli .y{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--c);padding-top:14px}
+.tli .b{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;padding:14px 18px}
+.tli .b h4{margin:0 0 4px;font-family:var(--f-display);font-size:1rem;font-weight:600}
+.tli .b p{margin:0;font-size:15px;color:var(--muted)}
+.tli[hidden]{display:none}
+
+/* nested environment */
+.nest{max-width:760px;margin:26px 0;display:grid}
+.nest .nl{border-radius:20px;padding:14px 16px 16px;border:2px solid var(--line);background:var(--surface-2)}
+.nest .nl>b{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;color:var(--muted);margin-bottom:12px}
+.nest .nl>b i{font-style:normal;color:var(--ink);text-transform:none;letter-spacing:0;font-size:13px}
+.nest .n2{background:var(--packet-soft);border-color:var(--packet)}
+.nest .n3{background:var(--surface);border-color:var(--ink)}
+.nest .n4{background:var(--signal-soft);border-color:var(--signal)}
+.nest .n5{background:var(--deep);border-color:var(--deep);color:#6FE8D8;text-align:center;font-family:var(--f-display);font-weight:600;padding:14px;border-radius:14px}
+.nest .n2>b{color:var(--packet)}.nest .n4>b{color:var(--signal)}
+
+@media (max-width:860px){.ringsx{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .apis,.pc{grid-template-columns:minmax(0,1fr)}
+  .tli{grid-template-columns:minmax(0,1fr);gap:6px}
+  .tli .y{padding-top:0}
+  .ssteps li{grid-template-columns:30px 1fr}
+  .ssteps .md{display:none}
+  .modebar div{font-size:11.5px;padding:11px 8px}
+}
+.seg{flex-wrap:wrap;max-width:100%}
+</style>
+<style>
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.pills span{font-family:var(--f-mono);font-size:13px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);transition:.25s}
+.pills span.on{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.thr{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.th{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:16px}
+.th h4{margin:0 0 10px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;color:var(--muted)}
+.ops{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.ops li{font-family:var(--f-mono);font-size:13px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);opacity:.55;transition:.2s;white-space:pre-wrap}
+.ops li.done{opacity:.95;border-color:var(--signal);background:var(--signal-soft)}
+.ops li.cur{opacity:1;border-color:var(--packet);background:var(--packet-soft);font-weight:500}
+.ops li.blk{border-style:dashed}
+.th .rg{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin:0 0 10px}
+.th .rg b{color:var(--ink);font-weight:500}
+.th .btn{width:100%;padding:10px 14px;font-size:14px}
+.mem{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 0}
+.mem div{flex:1;min-width:130px;background:var(--deep);color:#6FE8D8;border-radius:12px;padding:12px 16px;font-family:var(--f-mono);text-align:center}
+.mem div small{display:block;color:#8FA0C6;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.mem div b{font-size:1.3rem;font-weight:500}
+.verdict{margin-top:14px}
+.verdict.bad{background:var(--packet-soft);border:1px solid var(--packet)}
+.verdict.ok{background:var(--signal-soft);border:1px solid var(--signal)}
+.slots{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.slot{width:48px;height:48px;border-radius:12px;border:2px solid var(--signal);display:grid;place-items:center;font-family:var(--f-mono);font-size:16px;color:var(--signal);transition:.2s}
+.slot.used{background:var(--packet);border-color:var(--packet);color:#fff}
+.procs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.pcard{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px;text-align:center}
+.pcard b{font-family:var(--f-display);font-size:1.1rem}
+.pcard .st{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pcard.u{border-color:var(--packet);background:var(--packet-soft)}
+.pcard.u .st{color:var(--packet)}
+.pcard.w{border-style:dashed}
+.pcard .btn{padding:9px 12px;font-size:14px}
+.cfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.cfs .ben{position:relative;padding-top:56px}
+.cfs .ben::before{content:attr(data-n);position:absolute;left:22px;top:14px;font-family:var(--f-display);font-weight:800;font-size:1.8rem;color:var(--packet)}
+@media (max-width:720px){.thr{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="bar" id="bar"></div>
+<header class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="tag"><i></i>Лекция № 5 · Операционные системы и среды</span>
+    <h1>Синхронизация <em>и тупики</em><small>Что идёт не так, когда несколько потоков трогают одни и те же данные, и как ОС помогает им не мешать друг другу</small></h1>
+    <div class="meta"><span>Гонка данных</span><span>Критическая секция</span><span>Мьютекс</span><span>Семафор</span><span>Производитель и потребитель</span><span>Взаимоблокировка</span></div>
+  </div>
+</header>
+
+<div class="wrap shell">
+  <nav class="toc" aria-label="Содержание">
+    <b>Содержание</b>
+    <a href="#s1" data-s="s1"><span>01</span>Введение</a>
+    <a href="#s2" data-s="s2"><span>02</span>Гонка данных</a>
+    <a href="#s3" data-s="s3"><span>03</span>Критическая секция</a>
+    <a href="#s4" data-s="s4"><span>04</span>Мьютекс и семафор</a>
+    <a href="#s5" data-s="s5"><span>05</span>Классические задачи</a>
+    <a href="#s6" data-s="s6"><span>06</span>Взаимоблокировка</a>
+    <a href="#s7" data-s="s7"><span>07</span>Как с ней бороться</a>
+    <a href="#s8" data-s="s8"><span>08</span>Итоги</a>
+  </nav>
+  <main>
+    <section class="sec" id="s1">
+      <div class="sh"><div class="num" aria-hidden="true">01</div><h2><span class="k">Вступление</span>Введение</h2></div>
+      <p>В лекции 2 мы узнали, что в системе одновременно работают много процессов, а внутри процесса могут работать несколько потоков, и что планировщик переключает их по прерыванию таймера. Потоки одного процесса делят общую память. Это удобно: данные не нужно никуда пересылать. Но у удобства есть цена: если два потока одновременно изменяют одно и то же значение, результат может оказаться <b>неправильным</b>, причём не всегда, а «иногда». Такие ошибки одни из самых трудных для поиска.</p>
+      <div class="qlist">
+        <div class="qc">Два потока увеличили счётчик по 1000 раз. Почему в итоге может получиться меньше 2000?</div>
+        <div class="qc">Почему программа с такой ошибкой может работать правильно сто раз подряд, а на сто первый сломаться?</div>
+        <div class="qc">Как ОС даёт потокам пользоваться общим ресурсом «по очереди»?</div>
+        <div class="qc">Что делать, если программа «зависла», потому что все потоки ждут друг друга?</div>
+      </div>
+      <div class="def"><p><b>Синхронизация</b> это набор приёмов, которые согласуют работу параллельных потоков и процессов: определяют, кто и когда может обращаться к общим данным и в каком порядке должны происходить события.</p></div>
+      <p class="note">Всё сказанное относится и к потокам одного процесса, и к разным процессам, которые делят общий ресурс (файл, область общей памяти). Для краткости будем говорить «потоки».</p>
+    </section>
+
+    <section class="sec" id="s2">
+      <div class="sh"><div class="num" aria-hidden="true">02</div><h2><span class="k">Проблема</span>Гонка данных</h2></div>
+      <p>Рассмотрим самую простую операцию: <span class="inl">counter = counter + 1</span>. В программе это одна строка, но процессор выполняет её <b>тремя отдельными инструкциями</b>:</p>
+      <ol class="steps3 o">
+        <li><b>LOAD:</b> прочитать значение counter из памяти в регистр процессора.</li>
+        <li><b>ADD:</b> прибавить 1 к значению в регистре.</li>
+        <li><b>STORE:</b> записать результат из регистра обратно в память.</li>
+      </ol>
+      <p>Планировщик может переключить поток <b>между любыми двумя инструкциями</b>. Тогда два потока «перемешаются», и одно из увеличений потеряется.</p>
+      <div class="def"><p><b>Гонка данных (race condition)</b> это ситуация, когда результат программы зависит от того, в каком порядке планировщик выполнил инструкции параллельных потоков.</p></div>
+
+      <h3 class="sub">Попробуйте сами</h3>
+      <p>В памяти <span class="inl">counter = 0</span>. Два потока, A и B, должны по одному разу увеличить его, и правильный ответ 2. Вы работаете за планировщика: нажимайте «Шаг» у того потока, которому хотите дать процессор. Сможете получить 1? Затем включите мьютекс и попробуйте снова.</p>
+      <div class="sysbox">
+        <div class="ctl" style="margin:0"><div class="seg" id="rmB" role="group" aria-label="Режим"></div></div>
+        <div class="mem"><div><small>counter в памяти</small><b id="rC">0</b></div><div><small>Мьютекс</small><b id="rO">не используется</b></div></div>
+        <div class="thr" id="rT"></div>
+        <div class="note verdict" id="rV" aria-live="polite"></div>
+        <div class="stepnav"><button type="button" class="go" id="rRand">Случайный прогон</button><button type="button" id="rRes">Сначала</button></div>
+      </div>
+      <p class="note">Гонка проявляется не всегда: если потоки случайно выполнились друг за другом, всё сработает. Поэтому такие ошибки трудно воспроизвести и отладить. Нажмите «Случайный прогон» несколько раз без мьютекса и посмотрите, как меняется результат.</p>
+    </section>
+
+    <section class="sec" id="s3">
+      <div class="sh"><div class="num" aria-hidden="true">03</div><h2><span class="k">Идея решения</span>Критическая секция</h2></div>
+      <div class="def"><p><b>Критическая секция</b> это участок кода, который работает с общими данными и поэтому не должен выполняться одновременно более чем одним потоком. Сам принцип называется <b>взаимным исключением</b> (mutual exclusion).</p></div>
+      <div class="term"><span class="c"># Общая схема защиты</span>
+<span class="p">lock</span>()                  <span class="c"># вход: занять «замок» (если занят, ждать)</span>
+    counter = counter + 1   <span class="c"># критическая секция: работает один поток</span>
+<span class="p">unlock</span>()                <span class="c"># выход: освободить «замок»</span></div>
+      <p>Хорошее решение должно удовлетворять трём требованиям:</p>
+      <ul class="rules">
+        <li><span><b>Взаимное исключение.</b> В критической секции одновременно находится не больше одного потока.</span></li>
+        <li><span><b>Прогресс.</b> Если секция свободна и кто-то хочет войти, ему не должны мешать без причины.</span></li>
+        <li><span><b>Ограниченное ожидание.</b> Поток не ждёт входа бесконечно: другие не могут «проскакивать» перед ним снова и снова.</span></li>
+      </ul>
+      <p class="note"><b>Совет:</b> критические секции делают как можно короче. Чем дольше поток держит замок, тем дольше ждут остальные и тем меньше пользы от параллельности.</p>
+    </section>
+
+    <section class="sec" id="s4">
+      <div class="sh"><div class="num" aria-hidden="true">04</div><h2><span class="k">Инструменты</span>Мьютекс, семафор и другие</h2></div>
+      <p>Простым чтением и записью обычных переменных надёжный замок не построить: между проверкой «замок свободен?» и пометкой «замок занят» поток могут прервать. Поэтому процессор предоставляет <b>атомарные инструкции</b> (проверить и установить за один неделимый шаг), а на их основе ОС и библиотеки строят готовые средства.</p>
+      <div class="tabs" data-g="sy" role="tablist">
+        <button class="tab" role="tab" data-t="y1" aria-selected="true">Атомарные операции</button>
+        <button class="tab" role="tab" data-t="y2" aria-selected="false">Мьютекс</button>
+        <button class="tab" role="tab" data-t="y3" aria-selected="false">Семафор</button>
+        <button class="tab" role="tab" data-t="y4" aria-selected="false">Условная переменная</button>
+      </div>
+      <div class="tp" data-g="sy" data-t="y1"><h4>Атомарные операции и spin-lock</h4><span class="pd2">неделимый шаг на уровне процессора</span><p>Атомарная операция выполняется целиком или не выполняется вообще: другой поток не увидит её «наполовину». Пример: <b>test-and-set</b> читает значение и тут же записывает новое, и никто не может вклиниться между этими действиями. Замок на такой основе называется <b>spin-lock</b> («вертушка»): поток не засыпает, а крутится в цикле и снова и снова проверяет замок.</p><div class="fields"><span>test-and-set</span><span>compare-and-swap</span><span>spin-lock</span></div><p class="hint">Плюс: очень быстро, если ждать недолго. Минус: пока поток «крутится», он зря тратит процессор.</p></div>
+      <div class="tp" data-g="sy" data-t="y2" hidden><h4>Мьютекс (mutex)</h4><span class="pd2">замок с одним ключом</span><p>Название от <b>mut</b>ual <b>ex</b>clusion. У мьютекса два состояния, свободен и занят, и есть <b>владелец</b>: освободить его должен тот же поток, который занял. Если мьютекс занят, ОС переводит поток в состояние «ожидает» (вспомните состояния процессов из лекции 2) и отдаёт процессор другим. Когда мьютекс освободится, поток снова становится «готовым».</p><div class="fields"><span>lock</span><span>unlock</span><span>try-lock</span><span>владелец</span></div><p class="hint">Типичный выбор для защиты общих данных. Именно его показывал симулятор выше.</p></div>
+      <div class="tp" data-g="sy" data-t="y3" hidden><h4>Семафор (semaphore)</h4><span class="pd2">счётчик свободных «разрешений»</span><p>Семафор это целое число и две операции. <b>wait</b> (иначе P) уменьшает счётчик на 1, а если он равен 0, поток ждёт. <b>signal</b> (иначе V) увеличивает счётчик и будит одного из ожидающих. Семафор со значением 1 ведёт себя как мьютекс (его называют бинарным). Семафор со значением N пускает одновременно до N потоков: например, к пулу из N соединений с базой данных.</p><div class="fields"><span>wait / P</span><span>signal / V</span><span>счётный</span><span>бинарный</span></div><p class="hint">Отличие от мьютекса: у семафора нет владельца, signal может вызвать другой поток.</p></div>
+      <div class="tp" data-g="sy" data-t="y4" hidden><h4>Условная переменная и монитор</h4><span class="pd2">«жду, пока что-то случится»</span><p>Иногда потоку нужно не просто занять замок, а дождаться события: «в очереди появились данные». <b>Условная переменная</b> позволяет заснуть, отпустив замок, пока другой поток не «разбудит». В языках высокого уровня это оформляют в <b>монитор</b>: объект, методы которого автоматически выполняются под замком (<span class="inl">synchronized</span> в Java).</p><div class="fields"><span>wait</span><span>notify / signal</span><span>монитор</span><span>synchronized</span></div></div>
+
+      <h3 class="sub">Игровая площадка: семафор</h3>
+      <p>Представьте принтеры: значение семафора S это число свободных. Четыре процесса хотят печатать. Нажимайте <span class="inl">wait(S)</span> и <span class="inl">signal(S)</span> и следите, кто работает, а кто стоит в очереди. Режим S = 1 это мьютекс.</p>
+      <div class="sysbox">
+        <div class="ctl" style="margin:0"><div class="seg" id="smB" role="group" aria-label="Начальное значение"></div></div>
+        <div class="mem"><div><small>Значение S (свободно)</small><b id="sV">2</b></div><div><small>Очередь ожидания</small><b id="sQ">пуста</b></div></div>
+        <div class="slots" id="sS" aria-hidden="true"></div>
+        <div class="procs" id="sP"></div>
+        <p class="note verdict" id="sM" aria-live="polite"></p>
+      </div>
+
+      <h3 class="sub">В реальном коде</h3>
+      <div class="term"><span class="c"># Python: два потока, общий счётчик, защита мьютексом</span>
+import threading
+
+counter = 0
+lock = threading.Lock()
+
+def work():
+    global counter
+    for _ in range(100000):
+        <span class="p">with lock:</span>          <span class="c"># lock() при входе, unlock() при выходе</span>
+            counter += 1
+
+t1 = threading.Thread(target=work); t2 = threading.Thread(target=work)
+t1.start(); t2.start(); t1.join(); t2.join()
+print(counter)   <span class="o"># с lock всегда 200000; без lock может быть меньше</span></div>
+      <p class="note">Конструкция <span class="inl">with lock:</span> сама освободит замок при выходе из блока, даже если внутри случилась ошибка. Если вызывать <span class="inl">acquire()</span> и <span class="inl">release()</span> вручную, легко забыть освободить замок, и все остальные потоки застрянут навсегда.</p>
+    </section>
+
+    <section class="sec" id="s5">
+      <div class="sh"><div class="num" aria-hidden="true">05</div><h2><span class="k">Типовые ситуации</span>Классические задачи синхронизации</h2></div>
+      <p>Почти любая реальная задача координации потоков похожа на одну из нескольких «классических». Их изучают, чтобы узнавать шаблон.</p>
+      <div class="tabs" data-g="cl" role="tablist">
+        <button class="tab" role="tab" data-t="c1" aria-selected="true">Производитель и потребитель</button>
+        <button class="tab" role="tab" data-t="c2" aria-selected="false">Читатели и писатели</button>
+        <button class="tab" role="tab" data-t="c3" aria-selected="false">Обедающие философы</button>
+      </div>
+      <div class="tp" data-g="cl" data-t="c1"><h4>Производитель и потребитель</h4><span class="pd2">общий буфер ограниченного размера</span><p>Один поток создаёт данные и кладёт в буфер на N мест, другой забирает и обрабатывает. Производитель ждёт, если буфер полон, потребитель ждёт, если буфер пуст, а доступ к самому буферу идёт под замком. Решение на трёх объектах:</p>
+        <div class="term"><span class="c"># empty: свободные места, full: занятые места, m: мьютекс буфера</span>
+empty = Semaphore(N)    full = Semaphore(0)    m = Mutex()
+
+<span class="p">производитель:</span>             <span class="p">потребитель:</span>
+  wait(empty)               wait(full)
+  lock(m)                   lock(m)
+    положить элемент          взять элемент
+  unlock(m)                 unlock(m)
+  signal(full)              signal(empty)</div>
+        <p class="hint">Вы встречаетесь с этим каждый день: в команде <span class="inl">cat big.log | grep error</span> первая программа пишет в канал (pipe), вторая читает, а ядро держит между ними буфер и усыпляет того, кто «обогнал» соседа.</p></div>
+      <div class="tp" data-g="cl" data-t="c2" hidden><h4>Читатели и писатели</h4><span class="pd2">много читателей или один писатель</span><p>Данные читают многие потоки, а изменяют редко. Читатели друг другу не мешают, поэтому их можно пускать вместе. Но пока пишет писатель, не должен работать никто. Для этого есть <b>блокировка «читатель-писатель»</b> (read-write lock): общий доступ на чтение, исключительный на запись.</p><div class="fields"><span>общий доступ (read)</span><span>исключительный (write)</span><span>rwlock</span></div><p class="hint">Трудность: если читатели идут непрерывно, писатель может ждать вечно (<b>голодание</b>). Реализации вводят правила справедливости.</p></div>
+      <div class="tp" data-g="cl" data-t="c3" hidden><h4>Обедающие философы</h4><span class="pd2">пять философов, пять вилок</span><p>Пять философов сидят за круглым столом, между соседями лежит по одной вилке (всего пять). Чтобы поесть, нужны обе соседние вилки. Если все одновременно возьмут левую вилку и будут ждать правую, никто не поест: наступит <b>взаимоблокировка</b>. Задачу придумали, чтобы показать, как очевидное решение приводит к тупику. Об этом следующий раздел.</p><div class="fields"><span>общие ресурсы</span><span>тупик</span><span>голодание</span></div></div>
+    </section>
+
+    <section class="sec" id="s6">
+      <div class="sh"><div class="num" aria-hidden="true">06</div><h2><span class="k">Обратная сторона замков</span>Взаимоблокировка</h2></div>
+      <div class="def"><p><b>Взаимоблокировка (deadlock, «тупик»)</b> это ситуация, когда несколько потоков навсегда застыли в ожидании, потому что каждый держит ресурс, нужный другому, и ждёт ресурс, который держит другой.</p></div>
+      <p class="say">Аналогия: два автомобиля встретились на узком мосту, и ни один не проедет, пока другой не сдаст назад. Если оба упрямы, они стоят вечно.</p>
+      <h3 class="sub">Четыре условия Коффмана</h3>
+      <p>Тупик возможен, только если выполняются <b>все четыре</b> условия сразу. Если нарушить хотя бы одно, тупика не будет.</p>
+      <div class="cfs">
+        <div class="ben" data-n="1"><h4>Взаимное исключение</h4><p>Ресурс в каждый момент может использовать только один поток (замок).</p></div>
+        <div class="ben" data-n="2"><h4>Удержание и ожидание</h4><p>Поток держит один ресурс и при этом ждёт другой.</p></div>
+        <div class="ben" data-n="3"><h4>Нет принудительного отбора</h4><p>Ресурс нельзя отобрать у потока силой, только сам поток может его отдать.</p></div>
+        <div class="ben" data-n="4"><h4>Циклическое ожидание</h4><p>Есть замкнутая цепочка: поток 1 ждёт поток 2, поток 2 ждёт поток 1 (или длиннее, по кругу).</p></div>
+      </div>
+
+      <h3 class="sub">Смоделируйте тупик</h3>
+      <p>Два потока используют два замка, A и B, и каждому для работы нужны оба. Выберите порядок захвата у потока 2. Чтобы получить тупик, дайте по одному шагу сначала потоку 1 (он возьмёт A), затем потоку 2.</p>
+      <div class="sysbox">
+        <div class="ctl" style="margin:0"><div class="seg" id="dmB" role="group" aria-label="Порядок захвата"></div></div>
+        <div class="pills" id="dP" aria-live="polite"></div>
+        <div class="thr" id="dT"></div>
+        <div class="note verdict" id="dV" aria-live="polite"></div>
+        <div class="stepnav"><button type="button" id="dRes">Сначала</button></div>
+      </div>
+      <p class="note"><b>Родственные проблемы.</b> <b>Голодание</b>: поток вечно ждёт, потому что ресурс всегда достаётся другим. <b>Livelock</b>: потоки не заблокированы и всё время что-то делают, но не продвигаются (как двое прохожих, которые одновременно шагают в одну сторону). <b>Инверсия приоритетов</b>: важный поток ждёт замок, который держит неважный, а неважного вытесняют потоки средней важности. Такая ошибка в 1997 году вызывала перезагрузки марсохода Mars Pathfinder.</p>
+    </section>
+
+    <section class="sec" id="s7">
+      <div class="sh"><div class="num" aria-hidden="true">07</div><h2><span class="k">Защита</span>Как бороться с взаимоблокировками</h2></div>
+      <p>Есть четыре подхода. Они отличаются тем, сколько усилий тратится и когда принимается решение.</p>
+      <div class="tw plain"><table style="min-width:720px"><thead><tr><th>Подход</th><th>Идея</th><th>Пример</th></tr></thead><tbody>
+        <tr><td>Предотвращение</td><td>Устроить систему так, чтобы одно из четырёх условий никогда не выполнялось</td><td>Всегда брать замки в одном и том же порядке (нет цикла ожидания). Брать все нужные ресурсы сразу или не брать ничего</td></tr>
+        <tr><td>Избегание</td><td>Перед выдачей ресурса проверять, не приведёт ли это к опасному состоянию</td><td>Алгоритм банкира (Дейкстра): ресурс выдаётся, только если у всех процессов остаётся путь к завершению</td></tr>
+        <tr><td>Обнаружение и восстановление</td><td>Допустить тупик, затем найти его по графу ожидания и устранить</td><td>СУБД находит цикл транзакций и отменяет одну из них. ОС может завершить один из процессов</td></tr>
+        <tr><td>Игнорирование</td><td>Считать тупик редким и не тратить ресурсы на защиту</td><td>Так поступают Linux и Windows для обычных программ («страусиный алгоритм»). Ответственность на разработчике</td></tr></tbody></table></div>
+      <div class="pc"><div class="p"><b>Главное правило</b>Установите единый порядок замков (например, всегда A, затем B) и соблюдайте его везде. Это убирает циклическое ожидание, как вы видели в симуляции.</div><div class="m"><b>Страховка</b>Захват с тайм-аутом (<span class="inl">try-lock</span>): если замок не получен за разумное время, отпустить то, что уже держите, и повторить позже.</div></div>
+      <h3 class="sub">Блокировки в системе</h3>
+      <p>Замки встречаются не только внутри программ. ОС даёт блокировки файлов, чтобы две программы не изменяли один файл одновременно. Классический пример: менеджер пакетов блокирует свою базу, и вторая копия сообщит, что файл блокировки занят.</p>
+      <div class="term"><span class="c"># Запустить резервное копирование так, чтобы две копии не работали одновременно</span>
+<span class="p">$</span> flock /tmp/backup.lock ./backup.sh
+
+<span class="c"># Если замок занят, не ждать, а сразу выйти (-n)</span>
+<span class="p">$</span> flock -n /tmp/backup.lock ./backup.sh || echo "Уже запущено"
+<span class="o">Уже запущено</span></div>
+      <p class="note"><b>Вывод для практики:</b> параллельность ускоряет программы, но каждая общая переменная это потенциальная гонка, а каждый замок потенциальный тупик. Чем меньше общего состояния у потоков, тем проще программа.</p>
+    </section>
+
+    <section class="sec" id="s8" style="padding-bottom:20px">
+      <div class="sum"><h2>Итоги лекции</h2><ul>
+        <li><b>Гонка данных</b>Результат зависит от порядка выполнения потоков: даже counter + 1 состоит из трёх инструкций.</li>
+        <li><b>Критическая секция</b>Участок кода с общими данными, в котором одновременно не больше одного потока.</li>
+        <li><b>Требования</b>Взаимное исключение, прогресс, ограниченное ожидание.</li>
+        <li><b>Мьютекс</b>Замок с владельцем. Ожидающий поток спит, а не тратит процессор.</li>
+        <li><b>Семафор</b>Счётчик разрешений с операциями wait и signal. Значение 1 даёт мьютекс.</li>
+        <li><b>Условная переменная</b>Позволяет заснуть до наступления события.</li>
+        <li><b>Классика</b>Производитель и потребитель, читатели и писатели, обедающие философы.</li>
+        <li><b>Взаимоблокировка</b>Вечное ожидание по кругу. Нужны все четыре условия Коффмана.</li>
+        <li><b>Защита</b>Единый порядок замков, тайм-ауты, обнаружение и восстановление, либо сознательное игнорирование.</li>
+      </ul></div>
+      <h3 class="sub" style="margin-top:44px">Проверьте себя</h3>
+      <div class="qs">
+        <details><summary>Почему counter = counter + 1 небезопасно при работе двух потоков?</summary><p>Операция состоит из трёх шагов: прочитать, прибавить, записать. Если поток прервали между шагами, второй может прочитать старое значение, и одно из увеличений потеряется.</p></details>
+        <details><summary>Что такое критическая секция и какие требования предъявляют к её защите?</summary><p>Участок кода, работающий с общими данными. Защита должна давать взаимное исключение, не мешать входу без причины (прогресс) и не допускать бесконечного ожидания.</p></details>
+        <details><summary>Чем мьютекс отличается от семафора?</summary><p>У мьютекса два состояния и есть владелец: освободить его должен тот же поток. Семафор это счётчик, он пускает до N потоков и не имеет владельца.</p></details>
+        <details><summary>Зачем в задаче «производитель и потребитель» три объекта синхронизации?</summary><p>Два семафора считают свободные и занятые места и заставляют ждать при полном или пустом буфере. Мьютекс защищает сам буфер от одновременного изменения.</p></details>
+        <details><summary>Назовите четыре условия возникновения взаимоблокировки.</summary><p>Взаимное исключение, удержание и ожидание, отсутствие принудительного отбора, циклическое ожидание. Нарушение любого делает тупик невозможным.</p></details>
+        <details><summary>Как простейшим способом избежать тупика из-за двух замков?</summary><p>Всегда захватывать замки в одном и том же порядке во всех потоках. Тогда цикл ожидания образоваться не может.</p></details>
+      </div>
+    </section>
+    <footer>ЛЕКЦИЯ № 5 · ОПЕРАЦИОННЫЕ СИСТЕМЫ И СРЕДЫ</footer>
+  </main>
+</div>
+<script>(function(){/* ---- progress + toc ---- */
+  var bar=document.getElementById('bar');
+  function prog(){var h=document.documentElement;var m=h.scrollHeight-h.clientHeight;bar.style.transform='scaleX('+(m>0?Math.min(1,h.scrollTop/m):0)+')'}
+  addEventListener('scroll',prog,{passive:true});prog();
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('section.sec').forEach(function(s){io.observe(s)});
+  }
+  /* ---- generic tabs ---- */
+  [].forEach.call(document.querySelectorAll('.tabs[data-g]'),function(g){
+    var key=g.dataset.g,ts=[].slice.call(g.querySelectorAll('.tab'));
+    ts.forEach(function(t){t.addEventListener('click',function(){
+      ts.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+      [].forEach.call(document.querySelectorAll('.tp[data-g="'+key+'"]'),function(p){p.hidden=p.dataset.t!==t.dataset.t})})})});
+
+  /* ---- hero: CPU scheduler ---- */
+  var cv=document.getElementById('net'),cx=cv.getContext('2d'),W,H,L=[],dpr=Math.min(2,devicePixelRatio||1);
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COL=['#6FE8D8','#FFA24D','#8FB2FF','#F28BC4','#B9E37A'];
+  var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function build(){
+    var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=W<600?4:6,gap=Math.min(70,H/(n+1));L=[];
+    for(var i=0;i<n;i++){
+      var y=H*.12+i*((H*.76)/(n-1||1)),bl=[],x=-rnd()*200;
+      while(x<W+300){var w=40+rnd()*150;bl.push({x:x,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)});x+=w+6}
+      L.push({y:y,v:.35+rnd()*.5,bl:bl});
+    }
+  }
+  function draw(step){
+    cx.clearRect(0,0,W,H);
+    var bh=Math.min(34,H/(L.length*2.1));
+    L.forEach(function(l,li){
+      cx.fillStyle='rgba(120,160,230,.10)';cx.fillRect(0,l.y+bh/2-1,W,1);
+      l.bl.forEach(function(b){
+        if(step)b.x-=l.v;
+        cx.globalAlpha=.55;cx.fillStyle=COL[b.c];
+        cx.beginPath();cx.roundRect?cx.roundRect(b.x,l.y-bh/2+bh/2,b.w,bh,7):cx.rect(b.x,l.y,b.w,bh);cx.fill();
+        cx.globalAlpha=.9;cx.fillStyle='rgba(5,10,22,.85)';cx.font='500 11px JetBrains Mono, monospace';
+        if(b.w>46)cx.fillText('P'+b.id,b.x+10,l.y+bh/2+4+bh/2-bh/2);
+      });
+      cx.globalAlpha=1;
+      var last=l.bl[l.bl.length-1];
+      if(last.x+last.w<W+120){var w=40+rnd()*150;l.bl.push({x:last.x+last.w+6,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)})}
+      while(l.bl.length&&l.bl[0].x+l.bl[0].w<-20)l.bl.shift();
+    });
+  }
+  var raf=0;
+  function loop(){draw(true);raf=requestAnimationFrame(loop)}
+  build();draw(false);
+  if(!reduce){
+    var vis=true;
+    if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis&&!raf)raf=requestAnimationFrame(loop);if(!vis){cancelAnimationFrame(raf);raf=0}}).observe(cv)}
+    raf=requestAnimationFrame(loop);
+  }
+  var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){build();draw(false)},150)});
+})();</script>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+function seg(id,items,cb,init){var g=$(id),bs=[];items.forEach(function(t,i){var b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',function(){sel(i)});g.appendChild(b);bs.push(b)});
+function sel(i){bs.forEach(function(b,k){b.setAttribute('aria-pressed',k===i)});cb(i)}sel(init||0)}
+
+/* ---------- race ---------- */
+var RO={no:['LOAD  r = counter','ADD   r = r + 1','STORE counter = r'],mx:['LOCK  mutex','LOAD  r = counter','ADD   r = r + 1','STORE counter = r','UNLOCK mutex']};
+var NM=['Поток A','Поток B'],RM='no',R;
+function rInit(){R={c:0,own:null,t:[{pc:0,r:null},{pc:0,r:null}]};rR()}
+function rOp(i){return RO[RM][R.t[i].pc]}
+function rBlk(i){var o=rOp(i);return !!o&&o.slice(0,4)==='LOCK'&&R.own!==null&&R.own!==i}
+function rDone(i){return R.t[i].pc>=RO[RM].length}
+function rExec(i){var t=R.t[i],o=rOp(i);if(!o||rBlk(i))return;var c=o.split(' ')[0];
+if(c==='LOAD')t.r=R.c;else if(c==='ADD')t.r=t.r+1;else if(c==='STORE')R.c=t.r;else if(c==='LOCK')R.own=i;else if(c==='UNLOCK')R.own=null;t.pc++}
+function rR(){$('rC').textContent=R.c;$('rO').textContent=RM==='mx'?(R.own===null?'свободен':'занят: '+NM[R.own]):'не используется';
+var h='';[0,1].forEach(function(i){var t=R.t[i];
+h+='<div class="th"><h4>'+NM[i]+'</h4><ol class="ops">'+RO[RM].map(function(o,k){return '<li class="'+(k<t.pc?'done':(k===t.pc?'cur'+(rBlk(i)?' blk':''):''))+'">'+o+'</li>'}).join('')+'</ol><p class="rg">Регистр r = <b>'+(t.r===null?'?':t.r)+'</b></p><button type="button" class="btn" data-i="'+i+'"'+((rDone(i)||rBlk(i))?' disabled':'')+'>'+(rDone(i)?'Готово':(rBlk(i)?'Ждёт мьютекс':'Шаг: '+NM[i]))+'</button></div>'});
+$('rT').innerHTML=h;[].forEach.call($('rT').querySelectorAll('button'),function(b){b.addEventListener('click',function(){rExec(+b.dataset.i);rR()})});
+var v=$('rV');
+if(rDone(0)&&rDone(1)){if(R.c===2){v.className='note verdict ok';v.innerHTML='<b>Итог: counter = 2.</b> Всё верно: оба увеличения учтены.'}else{v.className='note verdict bad';v.innerHTML='<b>Итог: counter = '+R.c+'.</b> Потерянное обновление: оба потока прочитали 0, и один результат затёр другой. Это и есть гонка данных.'}}
+else{v.className='note verdict';v.innerHTML=RM==='no'?'Дайте шаг потоку A, затем шаг потоку B (оба прочитают 0), потом завершите оба.':'Пока один поток держит мьютекс, второй не может войти в критическую секцию, и гонки не будет.'}}
+function rRand(){rInit();var g=0;while(!(rDone(0)&&rDone(1))&&g++<60){var c=[0,1].filter(function(i){return !rDone(i)&&!rBlk(i)});if(!c.length)break;rExec(c[Math.floor(Math.random()*c.length)])}rR()}
+seg('rmB',['Без мьютекса','С мьютексом'],function(i){RM=i?'mx':'no';rInit()},0);
+$('rRand').addEventListener('click',rRand);$('rRes').addEventListener('click',rInit);
+
+/* ---------- semaphore ---------- */
+var SN=2,SV,SP,SQ;
+function sInit(n){SN=n;SV=n;SP=['i','i','i','i'];SQ=[];$('sM').className='note verdict';$('sM').textContent='Нажмите wait(S) у любого процесса.';sR()}
+function sR(){$('sV').textContent=SV;$('sQ').textContent=SQ.length?SQ.map(function(i){return 'P'+(i+1)}).join(', '):'пуста';
+var used=SP.filter(function(x){return x==='u'}).length,h='';for(var k=0;k<SN;k++)h+='<div class="slot'+(k<used?' used':'')+'">'+(k<used?'●':'')+'</div>';$('sS').innerHTML=h;
+var p='';SP.forEach(function(s,i){p+='<div class="pcard '+s+'"><b>P'+(i+1)+'</b><span class="st">'+(s==='i'?'не использует':(s==='u'?'использует':'ждёт в очереди'))+'</span><button type="button" class="btn'+(s==='u'?'':' ghost')+'" data-i="'+i+'"'+(s==='w'?' disabled':'')+'>'+(s==='i'?'wait(S)':(s==='u'?'signal(S)':'ждёт'))+'</button></div>'});
+$('sP').innerHTML=p;[].forEach.call($('sP').querySelectorAll('button'),function(b){b.addEventListener('click',function(){sClick(+b.dataset.i)})})}
+function sClick(i){var m='';
+if(SP[i]==='i'){if(SV>0){SV--;SP[i]='u';m='P'+(i+1)+': S уменьшился, ресурс получен.'}else{SP[i]='w';SQ.push(i);m='P'+(i+1)+': S равно 0, процесс блокируется и встаёт в очередь.'}}
+else if(SP[i]==='u'){SP[i]='i';if(SQ.length){var j=SQ.shift();SP[j]='u';m='P'+(i+1)+' освободил ресурс, и его сразу получает ожидавший P'+(j+1)+'.'}else{SV++;m='P'+(i+1)+' освободил ресурс, S увеличился.'}}
+$('sM').textContent=m;sR()}
+seg('smB',['S = 1 (мьютекс)','S = 2','S = 3'],function(i){sInit(i+1)},1);
+
+/* ---------- deadlock ---------- */
+var DM='bad',D,DN=['Поток 1','Поток 2'];
+var DO1=['lock A','lock B','работа с A и B','unlock B','unlock A'];
+var DOS={bad:[DO1,['lock B','lock A','работа с A и B','unlock A','unlock B']],ok:[DO1,['lock A','lock B','работа с A и B','unlock B','unlock A']]};
+function dOps(i){return DOS[DM][i]}
+function dInit(){D={A:null,B:null,pc:[0,0]};dR()}
+function dOp(i){return dOps(i)[D.pc[i]]}
+function dDone(i){return D.pc[i]>=dOps(i).length}
+function dBlk(i){var o=dOp(i);return !!o&&o.slice(0,5)==='lock '&&D[o.slice(5)]!==null}
+function dStep(i){var o=dOp(i);if(!o||dBlk(i))return;if(o.slice(0,5)==='lock ')D[o.slice(5)]=i;else if(o.slice(0,7)==='unlock ')D[o.slice(7)]=null;D.pc[i]++;dR()}
+function dR(){
+$('dP').innerHTML=['A','B'].map(function(k){return '<span class="'+(D[k]===null?'':'on')+'">Замок '+k+': '+(D[k]===null?'свободен':'у '+DN[D[k]])+'</span>'}).join('');
+var h='';[0,1].forEach(function(i){h+='<div class="th"><h4>'+DN[i]+'</h4><ol class="ops">'+dOps(i).map(function(o,k){return '<li class="'+(k<D.pc[i]?'done':(k===D.pc[i]?'cur'+(dBlk(i)?' blk':''):''))+'">'+o+'</li>'}).join('')+'</ol><button type="button" class="btn" data-i="'+i+'"'+((dDone(i)||dBlk(i))?' disabled':'')+'>'+(dDone(i)?'Готово':(dBlk(i)?'Ждёт замок '+dOp(i).slice(5):'Шаг: '+DN[i]))+'</button></div>'});
+$('dT').innerHTML=h;[].forEach.call($('dT').querySelectorAll('button'),function(b){b.addEventListener('click',function(){dStep(+b.dataset.i)})});
+var v=$('dV'),un=[0,1].filter(function(i){return !dDone(i)});
+if(!un.length){v.className='note verdict ok';v.innerHTML='<b>Оба потока завершились.</b> Тупика не было.'}
+else if(un.every(dBlk)){v.className='note verdict bad';v.innerHTML='<b>Взаимоблокировка!</b> Поток 1 держит A и ждёт B, поток 2 держит B и ждёт A. Цикл ожидания замкнулся, и никто не продолжит работу сам.'}
+else{v.className='note verdict';v.innerHTML=DM==='bad'?'У потока 2 обратный порядок замков. Если потоки чередуются, тупик возможен: шаг потока 1, затем шаг потока 2.':'Порядок замков одинаковый: кто взял A первым, тот пройдёт дальше, а второй подождёт. Тупика не будет при любом чередовании.'}}
+seg('dmB',['Поток 2: сначала B, потом A','Поток 2: сначала A, потом B'],function(i){DM=i?'ok':'bad';dInit()},0);
+$('dRes').addEventListener('click',dInit);
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,958 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Лекция 6. Операционные системы и среды</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: blueprint-like lecture reader. Hero with live network graph, sticky section index at left, wide sections with outlined numerals and diagrams. */
+:root{
+  --bg:#EBF0F7; --surface:#FFFFFF; --surface-2:#F4F7FC; --ink:#0D1630; --muted:#56627E; --line:#CFD7E6;
+  --signal:#078F83; --signal-soft:#D5F1EE; --packet:#E2580B; --packet-soft:#FDE6D8; --deep:#0D1630; --on-deep:#EAF0FF;
+  --f-display:'Unbounded','Onest',system-ui,sans-serif; --f-body:'Onest',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#080E1D; --surface:#101934; --surface-2:#0C1428; --ink:#E7ECF8; --muted:#92A0C0; --line:#223056;
+  --signal:#2DD4BF; --signal-soft:#0F3A3E; --packet:#FFA24D; --packet-soft:#3B2615; --deep:#050A16; --on-deep:#EAF0FF; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0 0 1em}
+.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- HERO ---------- */
+.hero{position:relative;background:var(--deep);color:var(--on-deep);overflow:hidden;isolation:isolate}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 90% at 20% 40%,rgba(5,10,22,.88) 0%,rgba(5,10,22,.55) 55%,rgba(5,10,22,.15) 100%)}
+.hero .wrap{padding-block:clamp(56px,10vw,120px) clamp(48px,8vw,90px)}
+.tag{display:inline-flex;align-items:center;gap:.6em;font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6FE8D8}
+.tag i{width:9px;height:9px;border-radius:50%;background:#6FE8D8;box-shadow:0 0 0 0 rgba(111,232,216,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(111,232,216,0)}100%{box-shadow:0 0 0 0 rgba(111,232,216,0)}}
+.hero h1{font-size:clamp(2.1rem,6.4vw,4.9rem);font-weight:800;margin:.5em 0 .4em;max-width:15ch}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,#6FE8D8,#FFB366);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(1.05rem,2vw,1.3rem);max-width:46ch;color:#BCC8E4}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.meta span{font-family:var(--f-mono);font-size:13px;padding:7px 14px;border:1px solid rgba(180,200,255,.28);border-radius:999px;color:#D5DEF5;background:rgba(10,18,40,.5);backdrop-filter:blur(6px)}
+
+/* ---------- LAYOUT ---------- */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 40px}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}
+.toc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:14px}
+.toc a{display:flex;gap:12px;align-items:baseline;padding:9px 0 9px 14px;border-left:2px solid var(--line);color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.35;transition:.2s}
+.toc a span{font-family:var(--f-mono);font-size:12px}
+.toc a:hover{color:var(--ink)}
+.toc a.on{border-color:var(--signal);color:var(--ink);font-weight:600}
+.toc a:focus-visible,.chip:focus-visible,summary:focus-visible,.ringcard:focus-visible{outline:3px solid var(--packet);outline-offset:3px;border-radius:6px}
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:20;background:linear-gradient(90deg,var(--signal),var(--packet));transform-origin:left;transform:scaleX(0)}
+
+/* ---------- SECTIONS ---------- */
+section.sec{padding-block:0 84px;scroll-margin-top:24px}
+.sh{display:flex;align-items:flex-end;gap:22px;margin-bottom:34px;flex-wrap:wrap}
+.num{font-family:var(--f-display);font-weight:800;font-size:clamp(4.2rem,11vw,7.6rem);line-height:.8;color:transparent;-webkit-text-stroke:2px var(--signal);opacity:.9}
+.sh h2{font-size:clamp(1.55rem,3.6vw,2.5rem);font-weight:600;flex:1;min-width:min(100%,260px);padding-bottom:.1em}
+.sh .k{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--packet);font-weight:500;margin-bottom:.8em}
+.def{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(24px,4vw,40px);position:relative;overflow:hidden}
+.def::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(111,232,216,.35);box-shadow:0 0 0 30px rgba(111,232,216,.06),0 0 0 62px rgba(111,232,216,.04)}
+.def p{font-size:clamp(1.12rem,2.2vw,1.45rem);line-height:1.5;margin:0;max-width:34em;position:relative}
+.def p b{color:#6FE8D8;font-weight:500}
+.say{margin:26px 0 0;padding-left:20px;border-left:3px solid var(--packet);font-size:1.12rem}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:26px 0 8px}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;gap:14px;align-items:flex-start}
+.ex svg{flex:none;width:34px;height:34px}
+.ex p{margin:0;font-size:15.5px;line-height:1.45}
+h3.sub{font-size:1.05rem;font-weight:600;margin:42px 0 18px;display:flex;align-items:center;gap:12px}
+h3.sub::after{content:"";height:1px;flex:1;background:var(--line)}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;counter-reset:t;padding:0;list-style:none;margin:0}
+.tasks li{counter-increment:t;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 20px 20px 20px;font-weight:500;position:relative;transition:transform .2s,border-color .2s}
+.tasks li::before{content:"";display:block;width:34px;height:4px;border-radius:2px;background:var(--signal);margin-bottom:14px}
+.tasks li:hover{transform:translateY(-3px);border-color:var(--signal)}
+
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,3vw,28px);margin:28px 0}
+.fig svg{display:block;width:100%;height:auto}
+.fig figcaption{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:14px;letter-spacing:.02em}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0}
+.panel{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.panel h4{margin:0 0 .6em;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+.panel.bad h4{color:var(--packet)} .panel.good{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 70%)} .panel.good h4{color:var(--signal)}
+.panel p{margin:0;font-size:16px}
+.callout{display:flex;gap:18px;align-items:center;background:var(--packet-soft);border-radius:var(--r);padding:22px 26px;margin-top:26px}
+.callout svg{flex:none;width:54px;height:54px}
+.callout p{margin:0;font-size:1.08rem}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.pill{font-size:15px;padding:9px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);display:inline-flex;gap:9px;align-items:center}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--signal)}
+.note{background:var(--surface-2);border:1px dashed var(--line);border-radius:14px;padding:16px 20px;font-size:15.5px;margin:22px 0 0}
+.note b{font-family:var(--f-mono);font-weight:500;color:var(--signal)}
+
+/* device cards */
+.devs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.dev{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:26px;display:flex;flex-direction:column;gap:6px}
+.dev .ic{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;margin-bottom:10px;background:var(--signal-soft)}
+.dev.r .ic{background:var(--packet-soft)}
+.dev h4{margin:0;font-family:var(--f-display);font-size:1.25rem;font-weight:600}
+.dev h4 small{display:block;font-family:var(--f-mono);font-weight:400;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.dev p{margin:.6em 0 0;font-size:16px}
+.dev .eg{margin-top:auto;padding-top:14px;font-size:14.5px;color:var(--muted);border-top:1px solid var(--line)}
+.dev p:first-of-type{margin-top:.9em}
+
+/* rings */
+.rings{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:34px;align-items:center}
+.ringsvg{width:100%;height:auto;display:block;max-width:440px;margin-inline:auto}
+.ringsvg .rg{cursor:pointer}
+.ringsvg .rg circle{fill:var(--surface);stroke:var(--line);stroke-width:1.5;transition:.25s}
+.ringsvg .rg text{fill:var(--muted);font-family:var(--f-mono);font-size:15px;font-weight:500;text-anchor:middle;transition:.25s;pointer-events:none}
+.ringsvg .rg.on circle{fill:var(--signal-soft);stroke:var(--signal);stroke-width:2.5}
+.ringsvg .rg.on text{fill:var(--ink)}
+.rlist{display:grid;gap:10px}
+.ringcard{text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:grid;grid-template-columns:62px 1fr;gap:16px;align-items:start;transition:.2s}
+.ringcard .a{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--muted);padding-top:2px;transition:.2s}
+.ringcard strong{display:block;font-weight:600;font-size:15.5px}
+.ringcard span.d{display:block;font-size:14.5px;line-height:1.5;color:var(--muted);margin-top:3px}
+.ringcard.on{border-color:var(--signal);background:var(--signal-soft);transform:translateX(6px)}
+.ringcard.on .a{color:var(--signal)}
+.ringcard.on span.d{color:var(--ink)}
+.scale{display:flex;align-items:center;gap:12px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:18px;letter-spacing:.04em}
+.scale i{flex:1;height:2px;background:linear-gradient(90deg,var(--signal),var(--packet));position:relative;border-radius:2px}
+
+/* protocols */
+.map{display:grid;grid-template-columns:1fr auto 1fr;gap:10px 18px;align-items:stretch;margin:28px 0}
+.map .h{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.map .h.r{color:var(--signal)}
+.map .l,.map .r{padding:14px 18px;border-radius:14px;font-size:15.5px;display:flex;align-items:center}
+.map .l{background:var(--surface);border:1px solid var(--line)}
+.map .r{background:var(--signal-soft);border:1px solid var(--signal)}
+.map .arr{display:grid;place-items:center;color:var(--signal);font-family:var(--f-mono)}
+.chip{font:inherit;cursor:pointer;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 18px;font-family:var(--f-mono);font-size:15px;font-weight:500;transition:.2s}
+.chip:hover{border-color:var(--signal)}
+.chip[aria-pressed="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.pdesc{margin-top:16px;background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:22px 26px;min-height:92px;display:flex;gap:18px;align-items:center}
+.pdesc b{font-family:var(--f-display);font-size:1.5rem;color:#6FE8D8;font-weight:600}
+.pdesc p{margin:0;font-size:16px;color:#D1DBF2}
+
+/* summary */
+.sum{background:var(--deep);color:var(--on-deep);border-radius:28px;padding:clamp(26px,5vw,56px);position:relative;overflow:hidden}
+.sum h2{font-size:clamp(1.5rem,3.4vw,2.3rem);margin-bottom:26px}
+.sum ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.sum li{padding:18px 20px;border:1px solid rgba(160,185,255,.25);border-radius:16px;background:rgba(255,255,255,.04);font-size:15.5px;line-height:1.5}
+.sum li b{display:block;font-family:var(--f-mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#6FE8D8;margin-bottom:6px}
+.qs{margin-top:34px;display:grid;gap:10px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0 20px;transition:.2s}
+details[open]{border-color:var(--signal)}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--f-mono);font-size:22px;color:var(--signal);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding-bottom:18px;margin:0;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;padding-block:10px 56px}
+
+/* svg shared */
+svg .ln{stroke:var(--line);stroke-width:2;fill:none}
+svg .ink{stroke:var(--ink);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .sig{stroke:var(--signal);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg .pk{fill:var(--packet)}
+svg .box{fill:var(--surface-2);stroke:var(--ink);stroke-width:2}
+svg text{font-family:var(--f-mono);font-size:13px;fill:var(--muted)}
+svg text.t{fill:var(--ink);font-weight:500}
+.flow{stroke:var(--signal);stroke-width:2.5;fill:none;stroke-dasharray:6 8;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+
+@media (max-width:1000px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .toc{display:none}
+}
+@media (max-width:720px){
+  body{font-size:16.5px}
+  .duo,.devs,.rings{grid-template-columns:minmax(0,1fr)}
+  .map{grid-template-columns:minmax(0,1fr)}
+  .map .arr{transform:rotate(90deg);height:12px}
+  .map .h{display:none}
+  .callout{flex-direction:column;align-items:flex-start}
+  .num{-webkit-text-stroke-width:1.5px}
+  section.sec{padding-bottom:60px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* ===== lecture 2 additions ===== */
+.hero h1{max-width:18ch}
+.hero h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:clamp(1rem,2.2vw,1.35rem);letter-spacing:0;color:#BCC8E4;margin-top:.9em;line-height:1.4;max-width:34em}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.mcard .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:10px}
+.mcard h4{margin:0 0 .5em;font-family:var(--f-display);font-size:1.3rem;font-weight:600}
+.mcard p{margin:0;font-size:16px}
+.mcard.t{border-color:var(--signal);background:linear-gradient(180deg,var(--signal-soft),var(--surface) 75%)}
+.mcard.t .k2{color:var(--signal)}
+.q{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--packet);border-radius:14px;padding:18px 22px;font-size:1.08rem;margin:22px 0}
+
+/* steps chain */
+.chain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0}
+.chain .st{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;position:relative}
+.chain .st b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);font-weight:500;display:block;margin-bottom:8px}
+.chain .st h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.chain .st p{margin:0;font-size:15px;color:var(--muted)}
+.chain .st::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);z-index:2;font-family:var(--f-mono);color:var(--muted);background:var(--bg);width:12px;text-align:center}
+.chain .st:last-child::after{display:none}
+.lyr,.chain .st,.pdu-pill,.lg i{--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.rules{display:grid;gap:10px;padding:0;margin:20px 0;list-style:none}
+.rules li{display:flex;gap:14px;padding:14px 18px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;font-size:16px}
+.rules li::before{content:"";flex:none;width:9px;height:9px;margin-top:.55em;border-radius:50%;background:var(--signal)}
+
+/* OSI explorer */
+.osi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:start}
+.lyrs{display:grid;gap:8px}
+.lyr{font:inherit;color:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:13px 16px;transition:.2s}
+.lyr .n{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--c)}
+.lyr .nm{font-weight:600;font-size:16px;line-height:1.25}
+.lyr .pd{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.lyr:hover{border-color:var(--c)}
+.lyr[aria-selected="true"]{background:color-mix(in srgb,var(--c) 13%,var(--surface));border-color:var(--c);transform:translateX(8px)}
+.lyr:focus-visible{outline:3px solid var(--packet);outline-offset:3px}
+.detail{position:sticky;top:calc(20px + env(safe-area-inset-top,0px));background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:28px;overflow:hidden;min-height:340px}
+.detail::before{content:attr(data-n);position:absolute;right:-6px;top:-30px;font-family:var(--f-display);font-weight:800;font-size:11rem;line-height:1;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--dc,#6FE8D8) 55%,transparent);opacity:.7;pointer-events:none}
+.detail .eyebrow{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dc,#6FE8D8);position:relative}
+.detail h3{font-size:1.7rem;font-weight:600;margin:.35em 0 .5em;position:relative}
+.detail p{color:#CBD6EE;position:relative;font-size:16px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;margin-top:18px;position:relative;align-items:baseline}
+.dl dt{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8FA0C6}
+.dl dd{margin:0;font-size:15.5px}
+.tg{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:3px 10px;margin:0 6px 6px 0;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(160,185,255,.25);color:#E8EEFF}
+.tg.pd{background:color-mix(in srgb,var(--dc,#6FE8D8) 22%,transparent);border-color:var(--dc,#6FE8D8)}
+.hint{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);margin-top:14px}
+
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:26px 0}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th{font-family:var(--f-mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;color:var(--muted);padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--f-display);font-weight:800;color:var(--c,var(--signal))}
+td.mono{font-family:var(--f-mono);font-size:13.5px}
+td.p{font-weight:600}
+
+/* mapping */
+.mapg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(7,auto);gap:8px 22px;margin:26px 0;max-width:720px}
+.mapg .h{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;grid-row:auto}
+.mapg .o,.mapg .tc{border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;font-weight:600;font-size:15.5px}
+.mapg .o{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.mapg .o b{font-family:var(--f-display);color:var(--c);font-weight:800}
+.mapg .tc{background:var(--signal-soft);border:1px solid var(--signal);justify-content:space-between}
+.mapg .tc small{font-family:var(--f-mono);font-weight:400;font-size:12px;color:var(--muted)}
+.mapg .tc.dash{background:transparent;border-style:dashed}
+
+/* encapsulation */
+.encbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:26px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:space-between;margin-bottom:26px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;border:0;color:var(--muted);background:transparent;border-radius:9px;padding:8px 16px;transition:.2s}
+.seg button[aria-pressed="true"]{background:var(--deep);color:#6FE8D8}
+.seg button:focus-visible,.dots button:focus-visible,.tab:focus-visible,.nav button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.dots{display:flex;gap:8px;align-items:center}
+.dots button{font:inherit;font-family:var(--f-mono);font-size:13px;cursor:pointer;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);transition:.2s}
+.dots button[aria-pressed="true"]{background:var(--packet);border-color:var(--packet);color:#fff;transform:scale(1.12)}
+.stage{min-height:190px;display:grid;place-items:center;overflow-x:auto;padding:8px 4px}
+.e{display:flex;align-items:stretch;gap:6px;padding:8px;border:2px solid var(--ec);border-radius:14px;background:color-mix(in srgb,var(--ec) 8%,transparent);transition:.35s}
+.e:not(.on){border-color:transparent;padding:0;gap:0;background:none}
+.e:not(.on)>.part{display:none}
+.e2{--ec:var(--packet)} .e3{--ec:color-mix(in srgb,var(--packet) 50%,var(--signal))} .e4{--ec:var(--signal)}
+.part{display:grid;place-items:center;text-align:center;font-family:var(--f-mono);font-size:12.5px;font-weight:500;padding:10px 12px;border-radius:9px;color:#fff;line-height:1.3;animation:pop .4s ease}
+.part.h2,.part.t2{background:var(--packet)} .part.h3{background:color-mix(in srgb,var(--packet) 50%,var(--signal))} .part.h4{background:var(--signal)}
+.part.dt{background:var(--deep);color:#6FE8D8;min-width:96px}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.bits{margin-top:18px;font-family:var(--f-mono);font-size:clamp(12px,2.4vw,15px);letter-spacing:.14em;color:var(--signal);word-break:break-all;text-align:center}
+.bits[hidden]{display:none}
+.estat{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px;margin-top:10px}
+.estat p{margin:0;flex:1;min-width:min(100%,260px);font-size:16px}
+.pdu-pill{--i:3;font-family:var(--f-mono);font-size:13px;padding:6px 14px;border-radius:999px;background:var(--deep);color:#6FE8D8;white-space:nowrap}
+.nav{display:flex;gap:8px}
+.nav button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.nav button:disabled{opacity:.4;cursor:default}
+
+/* tabs + fields */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tab{font:inherit;cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;transition:.2s}
+.tab small{font-family:var(--f-mono);font-weight:400;color:var(--muted);margin-right:8px}
+.tab[aria-selected="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.tab[aria-selected="true"] small{color:#8FA0C6}
+.tp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px)}
+.tp[hidden]{display:none}
+.tp h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.tp .pd2{display:inline-block;font-family:var(--f-mono);font-size:13px;padding:4px 12px;border-radius:999px;background:var(--signal-soft);color:var(--ink);border:1px solid var(--signal);margin:6px 0 14px}
+.tp p{font-size:16px}
+.fields{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fields span{font-family:var(--f-mono);font-size:13px;padding:6px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+.sw{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;margin:6px 0 10px}
+.sw button{font:inherit;font-family:var(--f-mono);font-size:13px;cursor:pointer;border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:8px}
+.sw button[aria-pressed="true"]{background:var(--signal);color:#fff}
+.ipg{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px;margin:14px 0;min-width:560px}
+.ipg div{padding:11px 8px;background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size:12.5px;text-align:center;line-height:1.25;display:grid;place-items:center}
+.ipg .a{grid-column:span 4}.ipg .b{grid-column:span 8}.ipg .c{grid-column:span 16}.ipg .d{grid-column:span 32}.ipg .f{grid-column:span 3}.ipg .g{grid-column:span 13}
+.ipg .hl{background:var(--signal-soft);border-color:var(--signal);font-weight:600}
+.ipg .pl{background:var(--deep);color:#6FE8D8;border-color:var(--deep);padding:18px}
+.ipg-s{overflow-x:auto}
+.ruler{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:3px;min-width:560px;font-family:var(--f-mono);font-size:10.5px;color:var(--muted);text-align:center}
+.ruler span:nth-child(1){grid-column:1/3;text-align:left}.ruler span:nth-child(2){grid-column:31/33;text-align:right}
+.frame{display:flex;gap:4px;min-width:600px;margin:14px 0}
+.frame div{padding:14px 10px;border-radius:9px;text-align:center;font-size:13px;line-height:1.3;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;gap:4px}
+.frame div small{font-family:var(--f-mono);color:var(--muted);font-size:11px}
+.frame .m{flex:1}.frame .et{flex:.7}.frame .pl{flex:3;background:var(--deep);color:#6FE8D8;border-color:var(--deep)}.frame .fc{flex:1;background:var(--packet);border-color:var(--packet);color:#fff}.frame .fc small{color:#FFE2D0}
+.media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.media div{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--surface-2);font-size:15px}
+.media svg{width:38px;height:38px;margin-bottom:8px;display:block}
+
+/* web example */
+.flowl{position:relative;display:grid;gap:14px;margin:26px 0;padding-left:34px}
+.flowl::before{content:"";position:absolute;left:12px;top:14px;bottom:14px;width:3px;border-radius:2px;background:linear-gradient(var(--signal),var(--packet))}
+.fs{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 22px}
+.fs::before{content:"";position:absolute;left:-30px;top:24px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:4px solid var(--c)}
+.fs{--c:color-mix(in srgb,var(--packet) calc(var(--i,0) * 16.67%),var(--signal))}
+.fs b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c);font-weight:500}
+.fs p{margin:.3em 0 0;font-size:16px}
+.fs code,.inl{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.fs .pdu-pill{margin-top:10px;display:inline-block;--i:var(--i)}
+
+.bens{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ben{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.ben svg{width:34px;height:34px;margin-bottom:12px}
+.ben h4{margin:0 0 6px;font-family:var(--f-display);font-size:1.05rem;font-weight:600}
+.ben p{margin:0;font-size:15.5px;color:var(--muted)}
+.diag{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-family:var(--f-mono);font-size:12.5px}
+.diag span{padding:5px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink)}
+.diag i{font-style:normal;color:var(--muted)}
+
+@media (max-width:860px){
+  .osi{grid-template-columns:minmax(0,1fr)}
+  .detail{position:relative;top:0;order:-1}
+  .lyr[aria-selected="true"]{transform:none}
+  .detail::before{font-size:8rem}
+}
+@media (max-width:720px){
+  .cols2,.chain,.media{grid-template-columns:minmax(0,1fr)}
+  .chain .st::after{content:"↓";right:auto;left:50%;top:auto;bottom:-15px;transform:translateX(-50%)}
+  .mapg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+  .mapg .o,.mapg .tc{padding:10px 10px;font-size:13.5px}
+  .mapg .tc small{display:none}
+  .lyr{grid-template-columns:28px 1fr}
+  .lyr .pd{display:none}
+  .dl{grid-template-columns:1fr;gap:4px}
+  .dl dd{margin-bottom:10px}
+}
+
+/* ===== lecture 3 additions ===== */
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+.qlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}
+.qlist .qc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;font-size:16px;position:relative}
+.qlist .qc::before{content:"?";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--packet-soft);color:var(--packet);font-family:var(--f-display);font-weight:800;margin-bottom:12px}
+.qlist .qc.a{border-color:var(--signal)}
+.stackmini{display:grid;gap:8px;max-width:520px;margin:20px 0}
+.stackmini div{padding:14px 18px;border-radius:12px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:15px;background:var(--surface);border:1px solid var(--line)}
+.stackmini div b{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.08em}
+.stackmini .l2{border-left:6px solid var(--packet)}
+.stackmini .sub1{background:var(--signal-soft);border-color:var(--signal)}
+.stackmini .sub2{background:var(--packet-soft);border-color:var(--packet)}
+
+/* duplex */
+.duplex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.dx{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;font-size:14.5px}
+.dx svg{width:100%;height:46px;display:block;margin-bottom:8px}
+.dx b{display:block;font-weight:600;font-size:15px}
+.dx span{color:var(--muted);font-size:13.5px}
+.feat4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.feat4 .ben svg{width:30px;height:30px}
+.units{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.units span{font-family:var(--f-mono);font-size:13px;padding:4px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line)}
+
+/* MAC */
+.macbox{background:var(--deep);color:var(--on-deep);border-radius:var(--r);padding:clamp(22px,4vw,40px);margin:24px 0}
+.macbox .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 4px;font-family:var(--f-mono);font-weight:500;font-size:clamp(1.25rem,5.4vw,3rem);letter-spacing:.02em}
+.macbox .by{padding:10px clamp(6px,1.6vw,16px);border-radius:10px}
+.macbox .o{background:rgba(45,212,191,.16);color:#6FE8D8;border:1px solid rgba(111,232,216,.5)}
+.macbox .n{background:rgba(255,162,77,.16);color:#FFB366;border:1px solid rgba(255,162,77,.5)}
+.macbox .sp{color:#8FA0C6;padding:0 2px}
+.macbox .br{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.macbox .br div{text-align:center;padding-top:12px;font-size:14px;color:#CBD6EE;border-top:3px solid}
+.macbox .br div b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.macbox .br .o2{border-color:#6FE8D8}.macbox .br .o2 b{color:#6FE8D8}
+.macbox .br .n2{border-color:#FFA24D}.macbox .br .n2 b{color:#FFA24D}
+.macbox .tgl{display:flex;justify-content:center;margin-top:22px}
+.macbox .seg{background:rgba(255,255,255,.07);border-color:rgba(160,185,255,.25)}
+.macbox .seg button{color:#9FB0D6;font-family:var(--f-mono)}
+.macbox .seg button[aria-pressed="true"]{background:#6FE8D8;color:#06201C}
+.bits48{text-align:center;font-family:var(--f-mono);font-size:12.5px;color:#8FA0C6;margin-top:16px;letter-spacing:.1em}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:6px 0 22px}
+.spec .mcard code{font-family:var(--f-mono);font-size:.9em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.id-card{border-radius:var(--r);padding:24px;border:1px solid var(--line);background:var(--surface)}
+.id-card.p{background:linear-gradient(160deg,var(--signal-soft),var(--surface) 70%);border-color:var(--signal)}
+.id-card.m{background:linear-gradient(160deg,var(--packet-soft),var(--surface) 70%);border-color:var(--packet)}
+.id-card h4{margin:0 0 4px;font-family:var(--f-display);font-size:1.2rem;font-weight:600}
+.id-card .k2{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:14px}
+.id-card p{margin:0;font-size:16px}
+
+/* ethernet speeds */
+.speeds{display:grid;gap:10px;margin:22px 0}
+.sp{display:grid;grid-template-columns:minmax(130px,200px) minmax(0,1fr);gap:8px 18px;align-items:center}
+.sp .nm{font-weight:600;font-size:15px;line-height:1.3}
+.sp .nm small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.sp .tr{height:38px;border-radius:10px;background:var(--surface);border:1px solid var(--line);position:relative;overflow:hidden}
+.sp .fl{height:100%;border-radius:9px;background:linear-gradient(90deg,var(--signal),color-mix(in srgb,var(--signal) 50%,var(--packet)));display:flex;align-items:center;justify-content:flex-end;padding-right:12px;font-family:var(--f-mono);font-size:13px;font-weight:500;color:#fff;white-space:nowrap}
+.sp .fl.s{padding-left:12px;justify-content:flex-start}
+.sp .fl.s span{color:var(--ink);position:absolute;left:calc(var(--w) + 10px)}
+.sp .fl.s{color:transparent}
+.scalenote{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* frame explorer */
+.fx{margin:24px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,3vw,28px)}
+.fxbar{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}
+.fxbar button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:10px;padding:16px 8px;min-width:78px;display:grid;gap:4px;text-align:center;transition:.2s;flex:var(--f) 1 0}
+.fxbar button b{font-size:13px;font-weight:600;line-height:1.2}
+.fxbar button small{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.fxbar button:hover{border-color:var(--signal)}
+.fxbar button[aria-pressed="true"]{background:var(--deep);border-color:var(--deep);color:#6FE8D8}
+.fxbar button[aria-pressed="true"] small{color:#8FA0C6}
+.fxbar button.pl{background:var(--signal-soft);border-color:var(--signal)}
+.fxbar button.pl[aria-pressed="true"]{background:var(--deep)}
+.fxbar button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.fxinfo{margin-top:16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;font-size:16px;min-height:52px}
+.fxinfo b{font-family:var(--f-display);font-weight:600;font-size:1.15rem}
+.fxinfo span.tg2{font-family:var(--f-mono);font-size:13px;padding:3px 10px;border-radius:8px;background:var(--packet-soft);color:var(--ink)}
+.fxbrace{display:flex;justify-content:space-between;gap:10px;font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:10px}
+.sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0}
+.sz{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.sz b{display:block;font-family:var(--f-display);font-size:2rem;font-weight:800;color:var(--signal);line-height:1}
+.sz b small{font-size:.9rem;font-weight:600;color:var(--muted);margin-left:6px}
+.sz span{display:block;margin-top:10px;font-size:15px;color:var(--muted)}
+.sz.m b{color:var(--packet)}
+.mtu{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.mtu span{flex:1;min-width:70px;text-align:center;font-family:var(--f-mono);font-size:12.5px;padding:12px 6px;border-radius:8px;background:var(--packet);color:#fff}
+.mtu span.big{flex:3;background:var(--deep);color:#6FE8D8}
+.steps3{counter-reset:s;display:grid;gap:10px;margin:16px 0;padding:0;list-style:none}
+.steps3 li{counter-increment:s;display:flex;gap:16px;align-items:center;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-size:16px}
+.steps3 li::before{content:counter(s);flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--signal);color:#fff;font-family:var(--f-mono);font-size:14px;font-weight:500}
+.steps3.o li::before{background:var(--packet)}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;margin:24px 0;align-items:start}
+.simcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(14px,2.5vw,24px)}
+.simcard h4{margin:0 0 12px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.simsvg{display:block;width:100%;height:auto}
+.simsvg .host rect{fill:var(--surface-2);stroke:var(--ink);stroke-width:2;transition:.25s}
+.simsvg .host text{text-anchor:middle}
+.simsvg .host.src rect{stroke:var(--packet);fill:var(--packet-soft)}
+.simsvg .host.ok rect{stroke:var(--signal);fill:var(--signal-soft)}
+.simsvg .host.no rect{stroke:var(--muted);stroke-dasharray:5 4}
+.simsvg .bd{font-size:12px;font-weight:600}
+.simsvg .lk{stroke:var(--line);stroke-width:3;fill:none;transition:.25s}
+.simsvg .lk.s{stroke:var(--packet);stroke-dasharray:7 8;animation:dash .8s linear infinite;stroke-width:4}
+.simsvg .lk.d{stroke:var(--signal);stroke-dasharray:7 8;animation:dash .8s linear infinite;stroke-width:4}
+.simsvg .lk.x{stroke:var(--muted);stroke-dasharray:3 8;animation:dash 1s linear infinite;stroke-width:3}
+.simctl{display:grid;gap:14px;margin-top:14px}
+.simctl .g{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.simctl label{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-width:78px}
+.btn{font:inherit;font-weight:600;font-size:15px;cursor:pointer;border:0;border-radius:12px;padding:12px 22px;background:var(--packet);color:#fff;transition:.2s}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.seg button:disabled{opacity:.3;cursor:default}
+.cam{width:100%;border-collapse:collapse;min-width:0;font-size:14px}
+.cam th,.cam td{padding:9px 10px}
+.cam td.mono{font-size:12.5px}
+.cam tr.new td{animation:hl 1.6s ease}
+@keyframes hl{0%,60%{background:var(--signal-soft)}100%{background:transparent}}
+.cam .emp td{color:var(--muted);font-style:italic;text-align:center;padding:18px 8px}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:260px;overflow-y:auto}
+.log li{font-size:14px;line-height:1.45;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+.log li b{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:2px}
+.log li .t1{color:var(--packet)}.log li .t2{color:var(--signal)}.log li .t3{color:var(--muted)}
+.log li.hd{background:transparent;border:0;padding:4px 0 0;font-family:var(--f-mono);font-size:12px;color:var(--ink);font-weight:600}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:6px 0}
+.cast .mcard code,.mcard code.mc{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;word-break:break-all}
+.cast svg{width:100%;height:70px;display:block;margin-bottom:12px}
+.vl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:16px 0 8px;max-width:520px}
+.vl div{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;font-family:var(--f-mono);font-size:13px;font-weight:500;color:#fff}
+.vl .v1{background:var(--signal)}.vl .v2{background:var(--packet)}
+.vlcap{display:flex;gap:16px;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.vlcap i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+
+/* wifi + hops */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:6px 0 4px}
+.modes .mcard svg{width:100%;height:110px;display:block;margin-bottom:12px}
+.hops{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin:20px 0}
+.hop{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.hop h5{margin:0 0 12px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.hop dl{margin:0;display:grid;gap:8px}
+.hop dl div{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;padding:8px 12px;border-radius:9px;background:var(--surface-2)}
+.hop dt{color:var(--muted);font-family:var(--f-mono);font-size:12.5px}
+.hop dd{margin:0;font-weight:600;text-align:right}
+.hop .chg{background:var(--packet-soft);outline:1px solid var(--packet)}
+.hop .same{background:var(--signal-soft);outline:1px solid var(--signal)}
+.hops .ar{display:grid;place-items:center;font-family:var(--f-mono);color:var(--muted);text-align:center;font-size:12px;gap:4px}
+.hops .ar b{font-size:1.4rem;color:var(--signal)}
+
+@media (max-width:860px){
+  .sim{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:720px){
+  .compare,.modes,.duplex{grid-template-columns:minmax(0,1fr)}
+  .hops{grid-template-columns:minmax(0,1fr)}
+  .hops .ar{transform:rotate(90deg);height:30px}
+  .sp{grid-template-columns:minmax(0,1fr)}
+  .macbox .br{grid-template-columns:minmax(0,1fr)}
+}
+.steps3 li{display:block;position:relative;padding-left:66px;min-height:62px;display:flex;align-items:center}
+.steps3 li>*{display:inline}
+.steps3 li{display:block}
+.steps3 li::before{position:absolute;left:18px;top:50%;transform:translateY(-50%)}
+.steps3 li{padding-top:16px;padding-bottom:16px}
+/* ===== OS lecture 1 additions ===== */
+.hero h1{max-width:17ch}
+.hero canvas{opacity:.95}
+.term{background:var(--deep);color:#CFE0FF;border-radius:14px;padding:18px 22px;font-family:var(--f-mono);font-size:14px;line-height:1.75;overflow-x:auto;margin:22px 0;white-space:pre}
+.term .p{color:#6FE8D8}.term .c{color:#8FA0C6}.term .o{color:#FFB366}
+.abs td:nth-child(2){font-family:var(--f-mono);font-size:13px;color:var(--muted);width:44px;text-align:center}
+.abs td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+.abs td:last-child{font-weight:600;color:var(--signal)}
+.tw.plain td:first-child{font-family:var(--f-body);font-weight:600;color:var(--ink)}
+
+/* ring diagram */
+.ringsx{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center;margin:26px 0}
+.ringsx svg{width:100%;height:auto;max-width:320px;display:block;margin-inline:auto}
+.ringsx svg .r0{fill:var(--packet-soft);stroke:var(--packet);stroke-width:2}
+.ringsx svg .r3{fill:var(--signal-soft);stroke:var(--signal);stroke-width:2}
+.ringsx svg .r12{fill:var(--surface-2);stroke:var(--line);stroke-width:2;stroke-dasharray:5 5}
+.ringsx svg text.rt{font-family:var(--f-display);font-weight:800;font-size:13px;fill:var(--ink);text-anchor:middle}
+.ringsx svg text.rs{font-size:11px;text-anchor:middle}
+
+/* syscall simulator */
+.sysbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,30px);margin:26px 0}
+.sysbox .ctl{margin-bottom:6px}
+.modebar{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:18px 0 4px}
+.modebar div{padding:13px 16px;text-align:center;font-family:var(--f-mono);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);transition:.3s}
+.modebar div.on.u{background:var(--signal);color:#fff}
+.modebar div.on.k{background:var(--packet);color:#fff}
+.ssteps{list-style:none;padding:0;margin:16px 0;display:grid;gap:8px}
+.ssteps li{--c:var(--signal);display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);opacity:.55;transition:.25s}
+.ssteps li.k{--c:var(--packet)}
+.ssteps li.done{opacity:.9}
+.ssteps li.cur{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface));transform:translateX(6px)}
+.ssteps .no{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-family:var(--f-mono);font-size:13px;font-weight:500}
+.ssteps .tx{font-size:15.5px;line-height:1.45}
+.ssteps .md{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--c);white-space:nowrap}
+.apis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.apis div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:14.5px}
+.apis b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:4px}
+.apis code{font-family:var(--f-mono);font-size:13.5px;color:var(--ink)}
+.stepnav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.stepnav button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 16px}
+.stepnav button.go{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.stepnav button:disabled{opacity:.4;cursor:default}
+.stepnav button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.stepnav span{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+
+/* kernel architectures */
+.arch{display:grid;gap:10px;margin:6px 0 18px}
+.az{border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.az.u{background:var(--signal-soft);border-color:var(--signal)}
+.az.k{background:var(--packet-soft);border-color:var(--packet)}
+.az.hw{background:var(--surface-2);text-align:center;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.az h5{margin:0 0 10px;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;color:var(--muted)}
+.mods{display:flex;flex-wrap:wrap;gap:8px}
+.mods span{padding:8px 12px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.az.k .mods span{border-color:var(--packet)}
+.az.u .mods span{border-color:var(--signal)}
+.mods span.big{flex:1 1 100%;text-align:center;font-weight:600}
+.archnote{font-size:15.5px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 4px}
+.pc div{border-radius:14px;padding:16px 18px;font-size:15px}
+.pc .p{background:var(--signal-soft);border:1px solid var(--signal)}
+.pc .m{background:var(--packet-soft);border:1px solid var(--packet)}
+.pc b{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;margin-bottom:4px}
+.pc .p b{color:var(--signal)}.pc .m b{color:var(--packet)}
+
+/* timeline */
+.tl{display:grid;gap:12px;margin:20px 0}
+.tli{--c:var(--signal);display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;align-items:start}
+.tli.e2{--c:color-mix(in srgb,var(--packet) 50%,var(--signal))}
+.tli.e3{--c:var(--packet)}
+.tli .y{font-family:var(--f-display);font-weight:800;font-size:1.25rem;color:var(--c);padding-top:14px}
+.tli .b{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;padding:14px 18px}
+.tli .b h4{margin:0 0 4px;font-family:var(--f-display);font-size:1rem;font-weight:600}
+.tli .b p{margin:0;font-size:15px;color:var(--muted)}
+.tli[hidden]{display:none}
+
+/* nested environment */
+.nest{max-width:760px;margin:26px 0;display:grid}
+.nest .nl{border-radius:20px;padding:14px 16px 16px;border:2px solid var(--line);background:var(--surface-2)}
+.nest .nl>b{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;color:var(--muted);margin-bottom:12px}
+.nest .nl>b i{font-style:normal;color:var(--ink);text-transform:none;letter-spacing:0;font-size:13px}
+.nest .n2{background:var(--packet-soft);border-color:var(--packet)}
+.nest .n3{background:var(--surface);border-color:var(--ink)}
+.nest .n4{background:var(--signal-soft);border-color:var(--signal)}
+.nest .n5{background:var(--deep);border-color:var(--deep);color:#6FE8D8;text-align:center;font-family:var(--f-display);font-weight:600;padding:14px;border-radius:14px}
+.nest .n2>b{color:var(--packet)}.nest .n4>b{color:var(--signal)}
+
+@media (max-width:860px){.ringsx{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .apis,.pc{grid-template-columns:minmax(0,1fr)}
+  .tli{grid-template-columns:minmax(0,1fr);gap:6px}
+  .tli .y{padding-top:0}
+  .ssteps li{grid-template-columns:30px 1fr}
+  .ssteps .md{display:none}
+  .modebar div{font-size:11.5px;padding:11px 8px}
+}
+.seg{flex-wrap:wrap;max-width:100%}
+</style>
+<style>
+.pth{font-family:var(--f-mono);display:grid;gap:8px;margin-top:16px}
+.pth div{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:15px}
+.pth div span{color:var(--muted)}
+.pth div.r{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.pth div.r span{color:#8FA0C6}
+.pth div.bad{background:var(--packet-soft);border-color:var(--packet)}
+.pth div.bad span{color:var(--packet)}
+.verdict{margin-top:14px}
+.verdict.bad{background:var(--packet-soft);border:1px solid var(--packet)}
+.verdict.ok{background:var(--signal-soft);border:1px solid var(--signal)}
+.ptab{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:16px 0}
+.pte{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:var(--f-mono);font-size:13px;line-height:1.4;transition:.2s}
+.pte small{display:block;color:var(--muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.pte.ram{background:var(--signal-soft);border-color:var(--signal)}
+.pte.disk{background:var(--packet-soft);border-color:var(--packet)}
+.pte.none{border-style:dashed;color:var(--muted)}
+.pte.cur{outline:3px solid var(--ink);outline-offset:2px}
+.addrs{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.addrs button{font:inherit;font-family:var(--f-mono);font-size:14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 14px}
+.addrs button[aria-pressed="true"]{background:var(--deep);color:#6FE8D8;border-color:var(--deep)}
+.addrs button:focus-visible{outline:3px solid var(--packet);outline-offset:2px}
+.membar{display:flex;gap:3px;margin:16px 0 6px;height:54px}
+.membar div{display:grid;place-items:center;border-radius:8px;font-family:var(--f-mono);font-size:12.5px;color:#fff;background:var(--packet)}
+.membar div.f{background:var(--signal-soft);border:2px dashed var(--signal);color:var(--ink)}
+.rf{min-width:0;font-family:var(--f-mono);font-size:14px;width:auto}
+.rf td,.rf th{text-align:center;padding:9px 12px;border:0;border-right:1px solid var(--line);font-family:var(--f-mono);font-weight:500;color:var(--ink)}
+.rf th{color:var(--muted);background:var(--surface-2);font-size:12px}
+.rf tr td:first-child,.rf tr th:first-child{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;position:sticky;left:0;background:var(--surface-2)}
+.rf td.f{background:var(--packet-soft)}
+.rf td.h{background:var(--signal-soft)}
+.rf td.e{color:var(--line)}
+.rf td.n{font-weight:500;color:var(--packet)}
+.rf tr.flt td{font-size:12px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.cmp div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center}
+.cmp div.on{background:var(--deep);border-color:var(--deep);color:#6FE8D8}
+.cmp small{display:block;font-family:var(--f-mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cmp div.on small{color:#8FA0C6}
+.cmp b{font-family:var(--f-display);font-size:1.5rem;font-weight:600}
+.sysbox .ctl+.ctl{margin-top:12px}
+.say{margin-bottom:1.4em}
+</style>
+<div class="bar" id="bar"></div>
+<header class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <span class="tag"><i></i>Лекция № 6 · Операционные системы и среды</span>
+    <h1>Управление <em>памятью</em><small>Как ОС делит оперативную память между программами, создаёт иллюзию «бесконечной» памяти и решает, что выгрузить на диск</small></h1>
+    <div class="meta"><span>Иерархия памяти</span><span>Фрагментация</span><span>Страницы и кадры</span><span>Таблица страниц</span><span>Ошибка страницы</span><span>Подкачка</span><span>LRU и FIFO</span></div>
+  </div>
+</header>
+
+<div class="wrap shell">
+  <nav class="toc" aria-label="Содержание">
+    <b>Содержание</b>
+    <a href="#s1" data-s="s1"><span>01</span>Введение</a>
+    <a href="#s2" data-s="s2"><span>02</span>Зачем нужно управление</a>
+    <a href="#s3" data-s="s3"><span>03</span>Простые схемы</a>
+    <a href="#s4" data-s="s4"><span>04</span>Страничная память</a>
+    <a href="#s5" data-s="s5"><span>05</span>Подкачка с диска</a>
+    <a href="#s6" data-s="s6"><span>06</span>Замещение страниц</a>
+    <a href="#s7" data-s="s7"><span>07</span>Память на практике</a>
+    <a href="#s8" data-s="s8"><span>08</span>Итоги</a>
+  </nav>
+  <main>
+    <section class="sec" id="s1">
+      <div class="sh"><div class="num" aria-hidden="true">01</div><h2><span class="k">Вступление</span>Введение</h2></div>
+      <p>Программа может работать, только когда её код и данные лежат в <b>оперативной памяти</b> (ОЗУ, RAM). Но памяти всегда конечное количество, а программ много: браузер, редактор, мессенджер и сама ОС запущены одновременно. В лекции 2 мы коротко познакомились с виртуальной памятью. Теперь разберём, как всё устроено подробно, и начнём с самых простых идей.</p>
+      <div class="qlist">
+        <div class="qc">Как несколько программ помещаются в памяти и не портят данные друг друга?</div>
+        <div class="qc">Почему можно открыть программ на 20 ГБ суммарно, имея 8 ГБ оперативной памяти?</div>
+        <div class="qc">Почему компьютер начинает «тормозить», когда памяти не хватает?</div>
+        <div class="qc">Что означает сообщение об ошибке «Segmentation fault»?</div>
+      </div>
+      <div class="def"><p><b>Управление памятью</b> это часть ОС, которая распределяет оперативную память между процессами: выдаёт её по запросу, отбирает, когда она не нужна, защищает от чужих обращений и при нехватке использует диск как запасное место.</p></div>
+    </section>
+
+    <section class="sec" id="s2">
+      <div class="sh"><div class="num" aria-hidden="true">02</div><h2><span class="k">Основы</span>Зачем нужно управление</h2></div>
+      <h3 class="sub" style="margin-top:0">Иерархия памяти</h3>
+      <p>Идеальная память была бы быстрой, огромной и дешёвой одновременно. Так не бывает: чем быстрее память, тем она дороже и меньше. Поэтому компьютер использует несколько уровней.</p>
+      <div class="tw plain"><table style="min-width:620px"><thead><tr><th>Уровень</th><th>Типичный объём</th><th>Время доступа</th><th>Особенность</th></tr></thead><tbody>
+        <tr><td>Регистры процессора</td><td>сотни байт</td><td>меньше 1 нс</td><td>Внутри процессора, их использует каждая инструкция</td></tr>
+        <tr><td>Кэш процессора</td><td>мегабайты</td><td>1 до 10 нс</td><td>Копия часто нужных данных, управляется самим процессором</td></tr>
+        <tr><td>Оперативная память</td><td>гигабайты</td><td>около 100 нс</td><td>Здесь работают запущенные программы. При выключении всё теряется</td></tr>
+        <tr><td>SSD</td><td>сотни гигабайт</td><td>около 100 мкс</td><td>Хранение данных, примерно в 1000 раз медленнее ОЗУ</td></tr>
+        <tr><td>Жёсткий диск</td><td>терабайты</td><td>около 10 мс</td><td>Примерно в 100 000 раз медленнее ОЗУ</td></tr></tbody></table></div>
+      <p class="note">Значения приблизительные, но порядок разницы важен: обращение к диску вместо ОЗУ это скачок в тысячи раз. Запомните это, оно объяснит, почему подкачка так замедляет систему. Кэшем и регистрами ОС напрямую не управляет, её задача это оперативная память и её связь с диском.</p>
+
+      <h3 class="sub">Что должна делать ОС</h3>
+      <ul class="rules">
+        <li><span><b>Учёт.</b> Помнить, какие области памяти свободны, а какие кому выданы.</span></li>
+        <li><span><b>Выдача и возврат.</b> Давать память процессам по запросу и забирать при завершении.</span></li>
+        <li><span><b>Защита.</b> Не давать процессу читать или портить чужую память и память ядра.</span></li>
+        <li><span><b>Удобство.</b> Скрыть от программиста реальное устройство памяти: каждая программа «думает», что память принадлежит только ей.</span></li>
+        <li><span><b>Расширение.</b> Когда ОЗУ не хватает, переносить редко нужные данные на диск.</span></li>
+      </ul>
+    </section>
+
+    <section class="sec" id="s3">
+      <div class="sh"><div class="num" aria-hidden="true">03</div><h2><span class="k">От простого к сложному</span>Простые схемы и фрагментация</h2></div>
+      <p>Чтобы понять, зачем придумали страницы, полезно посмотреть на более простые подходы и их проблемы.</p>
+      <div class="tabs" data-g="mm" role="tablist">
+        <button class="tab" role="tab" data-t="m1" aria-selected="true">Одна программа</button>
+        <button class="tab" role="tab" data-t="m2" aria-selected="false">Разделы</button>
+        <button class="tab" role="tab" data-t="m3" aria-selected="false">Сегменты</button>
+      </div>
+      <div class="tp" data-g="mm" data-t="m1"><h4>Одна программа в памяти</h4><span class="pd2">самые ранние системы</span><p>Память делится на две части: ОС и одна пользовательская программа. Просто и быстро, но пока программа ждёт ввода-вывода, процессор простаивает. Нет ни многозадачности, ни защиты: ошибка программы может испортить саму ОС.</p><p class="hint">Так работали первые персональные компьютеры и работают простые микроконтроллеры.</p></div>
+      <div class="tp" data-g="mm" data-t="m2" hidden><h4>Разделы переменного размера</h4><span class="pd2">каждой программе непрерывный кусок памяти</span><p>Для каждого процесса выделяется один сплошной участок. Адрес в программе складывается с адресом начала участка (<b>базовый регистр</b>), и сравнивается с границей (<b>регистр предела</b>): так процесс не выйдет за свой участок. Многозадачность появилась, но возникла проблема фрагментации (ниже).</p><div class="fields"><span>базовый регистр</span><span>регистр предела</span><span>first fit</span><span>best fit</span></div></div>
+      <div class="tp" data-g="mm" data-t="m3" hidden><h4>Сегментация</h4><span class="pd2">код, данные и стек как отдельные куски</span><p>Память процесса делится на логические части: сегмент кода, сегмент данных, сегмент стека. Каждый может лежать в своём месте и иметь свои права (код только для выполнения, данные для чтения и записи). Это удобнее, но сегменты разного размера дают ту же проблему фрагментации.</p><p class="hint">В современных системах сегментацию почти вытеснила страничная память.</p></div>
+
+      <h3 class="sub">Проблема: фрагментация</h3>
+      <div class="def"><p><b>Внешняя фрагментация</b> это ситуация, когда свободной памяти в сумме достаточно, но она раздроблена на мелкие «дыры», и сплошной кусок нужного размера найти нельзя.</p></div>
+      <p>Пример: в памяти 16 МБ. Свободны три участка по 2 МБ, но между ними занятые области. Процесс просит 4 МБ.</p>
+      <div class="membar" aria-hidden="true"><div style="flex:2">ОС</div><div style="flex:3">A</div><div class="f" style="flex:2">2 МБ</div><div style="flex:3">B</div><div class="f" style="flex:2">2 МБ</div><div style="flex:2">C</div><div class="f" style="flex:2">2 МБ</div></div>
+      <p class="note">Свободно 6 МБ, но 4 МБ подряд нет: запрос не выполнить. Лечение «уплотнением» (сдвинуть все процессы в один край) работает, но копирование огромных объёмов памяти занимает много времени. Поэтому нужна схема, где <b>непрерывность не требуется</b>. Это страничная память. (Напомним: <b>внутренняя</b> фрагментация, которую мы видели в лекции 4 на примере блоков диска, это потерянный остаток внутри выделенного куска.)</p>
+    </section>
+
+    <section class="sec" id="s4">
+      <div class="sh"><div class="num" aria-hidden="true">04</div><h2><span class="k">Главная идея</span>Страничная память</h2></div>
+      <div class="def"><p>Виртуальное адресное пространство процесса делится на одинаковые куски, <b>страницы</b>. Физическая память делится на такие же по размеру <b>кадры</b> (frames). Любая страница может лежать в любом свободном кадре, а соответствие хранит <b>таблица страниц</b>.</p></div>
+      <p class="say">Аналогия: книга и закладки. Главы (страницы) книги можно разложить по разным полкам (кадрам) шкафа в любом порядке, лишь бы в оглавлении (таблице страниц) было записано, где какая глава лежит.</p>
+      <p>Обычный размер страницы 4 КБ. Поэтому процесс получает память не одним куском, а набором страниц, и внешней фрагментации нет: любой свободный кадр подходит любой странице. Остаётся только небольшая внутренняя фрагментация в последней странице.</p>
+
+      <h3 class="sub">Как переводится адрес</h3>
+      <p>Виртуальный адрес состоит из двух частей: старшие биты это <b>номер страницы</b>, младшие 12 бит (для страницы 4 КБ) это <b>смещение</b> внутри страницы. Номер страницы заменяется номером кадра из таблицы, а смещение остаётся тем же. Перевод выполняет аппаратный блок процессора <b>MMU</b> (Memory Management Unit), так что обращение к памяти не требует вызова ОС.</p>
+      <p>Ниже таблица страниц процесса из 8 страниц. Выберите виртуальный адрес, к которому обращается программа, и посмотрите, что произойдёт.</p>
+      <div class="sysbox">
+        <div class="addrs" id="aB" role="group" aria-label="Виртуальный адрес"></div>
+        <div class="ptab" id="aT"></div>
+        <div class="pth" id="aR" aria-live="polite"></div>
+        <p class="note verdict" id="aN" aria-live="polite"></p>
+      </div>
+
+      <h3 class="sub">Таблица страниц и кэш переводов</h3>
+      <div class="cols2">
+        <div class="mcard t"><span class="k2">Запись таблицы</span><h4>Что хранится</h4><p>Номер кадра и флаги: <b>present</b> (страница в ОЗУ), <b>права</b> (чтение, запись, выполнение), <b>dirty</b> (страницу меняли), <b>accessed</b> (к ней недавно обращались). Для каждого процесса своя таблица.</p></div>
+        <div class="mcard"><span class="k2">TLB</span><h4>Ускорение</h4><p>Таблица страниц тоже лежит в памяти, и без хитростей каждое обращение требовало бы двух. Поэтому в процессоре есть маленький быстрый кэш недавних переводов <b>TLB</b>. При переключении процессов его содержимое нужно сбросить или пометить.</p></div>
+      </div>
+      <p class="note">Таблицы для 64-битных адресов были бы огромными, поэтому их делают <b>многоуровневыми</b>: таблица состоит из частей, и части для неиспользуемых областей просто не создаются.</p>
+    </section>
+
+    <section class="sec" id="s5">
+      <div class="sh"><div class="num" aria-hidden="true">05</div><h2><span class="k">Память «больше, чем есть»</span>Подкачка и ошибка страницы</h2></div>
+      <p>Раз соответствие записано в таблице, страница не обязана постоянно находиться в ОЗУ. Редко нужные страницы можно перенести на диск в область <b>подкачки</b> (swap-раздел или файл подкачки), а в таблице снять флаг present.</p>
+      <div class="def"><p><b>Ошибка страницы (page fault)</b> это прерывание, которое возникает, когда программа обратилась к странице, которой сейчас нет в ОЗУ. Это не авария, а штатный механизм: ядро загружает страницу и программа продолжает работу.</p></div>
+      <p>Что происходит при ошибке страницы:</p>
+      <ol class="ssteps">
+        <li class="done"><span class="no">1</span><span class="tx">Программа обращается к адресу. MMU находит в таблице, что страницы нет в памяти (present = 0)</span><span class="md">процессор</span></li>
+        <li class="done k"><span class="no">2</span><span class="tx">Процессор вызывает прерывание. ОС проверяет: адрес допустим, страница лежит в подкачке</span><span class="md">ядро</span></li>
+        <li class="done k"><span class="no">3</span><span class="tx">ОС ищет свободный кадр. Если все заняты, выбирает «жертву» и при необходимости записывает её на диск (см. следующий раздел)</span><span class="md">ядро</span></li>
+        <li class="done k"><span class="no">4</span><span class="tx">ОС читает нужную страницу с диска в кадр. Процесс на это время ожидает, и планировщик запускает другой</span><span class="md">ядро, диск</span></li>
+        <li class="done k"><span class="no">5</span><span class="tx">ОС обновляет таблицу страниц (present = 1, номер кадра) и возвращает процесс в очередь готовых</span><span class="md">ядро</span></li>
+        <li class="done"><span class="no">6</span><span class="tx">Команда, вызвавшая ошибку, выполняется заново и теперь успешна</span><span class="md">процессор</span></li>
+      </ol>
+      <div class="pc"><div class="p"><b>Хорошая ошибка страницы</b>Страница допустима, но не загружена. ОС подгружает её, программа ничего не замечает (кроме задержки). Сюда относится и загрузка программы «по требованию»: код читается с диска только когда понадобился.</div><div class="m"><b>Плохая ошибка страницы</b>Адрес не принадлежит процессу или права не позволяют (запись в код). ОС завершает процесс. В Linux это «Segmentation fault», в Windows «Access violation».</div></div>
+      <h3 class="sub">Принцип локальности и трэшинг</h3>
+      <p>Подкачка работает хорошо, потому что программы обращаются к памяти <b>неравномерно</b>: в каждый момент они активно используют небольшое «рабочее множество» страниц, а остальные могут лежать на диске. Это называется <b>локальностью обращений</b>.</p>
+      <p class="note"><b>Трэшинг (thrashing).</b> Если запущено так много программ, что их рабочие множества не помещаются в ОЗУ, страницы постоянно вытесняются на диск и тут же нужны снова. Система тратит почти всё время на обмен с диском и почти не выполняет полезную работу. Мышь двигается рывками, диск постоянно мигает. Вылечить можно закрыв часть программ или добавив памяти.</p>
+    </section>
+
+    <section class="sec" id="s6">
+      <div class="sh"><div class="num" aria-hidden="true">06</div><h2><span class="k">Кого выгрузить?</span>Алгоритмы замещения страниц</h2></div>
+      <p>Когда нужен кадр, а свободных нет, ОС должна выбрать страницу, которую вытеснить. От выбора зависит число ошибок страницы, а значит и скорость системы. Основные алгоритмы:</p>
+      <div class="tabs" data-g="al" role="tablist">
+        <button class="tab" role="tab" data-t="a1" aria-selected="true">FIFO</button>
+        <button class="tab" role="tab" data-t="a2" aria-selected="false">LRU</button>
+        <button class="tab" role="tab" data-t="a3" aria-selected="false">OPT</button>
+        <button class="tab" role="tab" data-t="a4" aria-selected="false">Clock</button>
+      </div>
+      <div class="tp" data-g="al" data-t="a1"><h4>FIFO</h4><span class="pd2">первой пришла, первой ушла</span><p>Вытесняется страница, которая находится в памяти дольше всех. Очень просто, но «старая» не значит «ненужная»: самая используемая страница тоже может быть старой. Для FIFO бывает парадокс: добавление кадров иногда <b>увеличивает</b> число ошибок (аномалия Билэди), сами увидите ниже.</p></div>
+      <div class="tp" data-g="al" data-t="a2" hidden><h4>LRU (Least Recently Used)</h4><span class="pd2">вытесняем давно не использованную</span><p>Выбирается страница, к которой дольше всех не обращались, в расчёте на локальность: если страницей давно не пользовались, скорее всего она и дальше не понадобится. Работает хорошо, но точная реализация требует следить за каждым обращением, а это дорого.</p></div>
+      <div class="tp" data-g="al" data-t="a3" hidden><h4>OPT (оптимальный)</h4><span class="pd2">вытесняем ту, что понадобится позже всех</span><p>Теоретически лучший алгоритм: число ошибок минимально. Но он требует знать будущее, поэтому на практике невозможен. Его используют как эталон, с которым сравнивают реальные алгоритмы.</p></div>
+      <div class="tp" data-g="al" data-t="a4" hidden><h4>Clock (часы)</h4><span class="pd2">приближение LRU по флагу accessed</span><p>Кадры расположены по кругу, у каждого есть бит «accessed», который ставит MMU при обращении. «Стрелка» идёт по кругу: если бит равен 1, его сбрасывают и идут дальше, если 0, страницу вытесняют. Почти как LRU, но дёшево. Похожие идеи используют настоящие ОС.</p></div>
+
+      <h3 class="sub">Сравните алгоритмы</h3>
+      <p>Задана последовательность обращений к страницам и число кадров. Столбец это одно обращение, под ним состояние кадров. Красным выделена страница, которую пришлось загрузить (ошибка страницы), зелёным страница, которая уже была в памяти (попадание). Выберите последовательность и число кадров и сравните алгоритмы. Первая последовательность это пример аномалии Билэди: переключите кадры с 3 на 4 при FIFO.</p>
+      <div class="sysbox">
+        <div class="ctl" style="margin:0 0 12px"><div class="seg" id="qS" role="group" aria-label="Последовательность"></div></div>
+        <div class="ctl" style="margin:0 0 12px"><div class="seg" id="qF" role="group" aria-label="Число кадров"></div></div>
+        <div class="ctl" style="margin:0"><div class="seg" id="qA" role="group" aria-label="Алгоритм"></div></div>
+        <div class="tw" style="margin:16px 0 0"><table class="rf" id="qT"></table></div>
+        <div class="cmp" id="qC" aria-live="polite"></div>
+      </div>
+      <p class="note">Страница в кадре, которую меняли (флаг <b>dirty</b>), перед вытеснением должна быть записана на диск, а «чистую» можно просто выбросить: на диске уже есть её копия. Поэтому ОС часто предпочитает вытеснять чистые страницы.</p>
+    </section>
+
+    <section class="sec" id="s7">
+      <div class="sh"><div class="num" aria-hidden="true">07</div><h2><span class="k">На практике</span>Память в реальной системе</h2></div>
+      <h3 class="sub" style="margin-top:0">Из чего состоит память процесса</h3>
+      <div class="tw plain"><table style="min-width:620px"><thead><tr><th>Область</th><th>Содержимое</th><th>Особенности</th></tr></thead><tbody>
+        <tr><td>Код</td><td>Машинные инструкции программы</td><td>Только чтение и выполнение. Одну копию могут делить несколько процессов</td></tr>
+        <tr><td>Данные</td><td>Глобальные и статические переменные</td><td>Размер известен при запуске</td></tr>
+        <tr><td>Куча (heap)</td><td>Память, которую программа запрашивает во время работы (malloc, new)</td><td>Растёт вверх. Её надо освобождать, иначе возникает утечка памяти</td></tr>
+        <tr><td>Стек</td><td>Локальные переменные и адреса возврата функций</td><td>Растёт вниз, освобождается автоматически. Слишком глубокая рекурсия приводит к переполнению стека</td></tr></tbody></table></div>
+      <h3 class="sub">Смотрим на память в Linux</h3>
+      <div class="term"><span class="p">$</span> free -h
+<span class="o">              total   used   free  shared  buff/cache  available
+Mem:           7.7G   2.9G   1.1G    210M       3.7G       4.3G
+Swap:          2.0G    64M   1.9G</span>
+<span class="c"># buff/cache это память под кэш файлов: ОС занимает ею «свободную» память,
+# и сразу отдаёт программам, если им понадобится. Реально доступно: available</span>
+
+<span class="p">$</span> ps -o pid,vsz,rss,comm -p 2417
+<span class="o">  PID    VSZ    RSS COMMAND
+ 2417 1523008 214560 firefox</span>
+<span class="c"># VSZ: сколько виртуальной памяти выделено процессу (большое число)
+# RSS: сколько из неё реально лежит в ОЗУ сейчас</span></div>
+      <p>Именно поэтому <b>виртуальная</b> память процесса может быть намного больше реальной: часть страниц ещё не загружена, часть лежит в подкачке, часть так и не понадобится.</p>
+      <div class="pc"><div class="p"><b>Linux</b>Раздел или файл swap. Когда память кончилась совсем и подкачка не помогает, срабатывает <b>OOM killer</b>: ядро завершает процесс, чтобы спасти систему.</div><div class="m"><b>Windows</b>Файл подкачки <span class="inl">pagefile.sys</span>, размером управляет сама система. В «Диспетчере задач» видно память каждого процесса и общую загрузку.</div></div>
+      <p class="note"><b>Вывод для практики:</b> нехватка памяти ощущается не как ошибка, а как резкое замедление, потому что вместо ОЗУ начинает работать диск. Если компьютер «тормозит», посмотрите на использование памяти и обмен с диском раньше, чем винить процессор.</p>
+    </section>
+
+    <section class="sec" id="s8" style="padding-bottom:20px">
+      <div class="sum"><h2>Итоги лекции</h2><ul>
+        <li><b>Иерархия</b>Чем быстрее память, тем она меньше и дороже. Диск медленнее ОЗУ в тысячи раз.</li>
+        <li><b>Задачи ОС</b>Учёт, выдача, защита, удобство и расширение памяти за счёт диска.</li>
+        <li><b>Фрагментация</b>Внешняя (дыры между блоками) мешает при непрерывном размещении.</li>
+        <li><b>Страницы и кадры</b>Память делится на куски по 4 КБ, и любая страница лежит в любом кадре.</li>
+        <li><b>Таблица страниц</b>Хранит соответствие страница → кадр и флаги. Перевод делает MMU, ускоряет TLB.</li>
+        <li><b>Ошибка страницы</b>Прерывание при обращении к невыгруженной странице. Обычно штатная, иногда фатальная.</li>
+        <li><b>Подкачка</b>Редко нужные страницы живут на диске. Слишком много подкачки даёт трэшинг.</li>
+        <li><b>Замещение</b>FIFO, LRU, Clock выбирают жертву. OPT это недостижимый эталон.</li>
+        <li><b>Процесс</b>Код, данные, куча и стек. VSZ это выделено, RSS это реально в ОЗУ.</li>
+      </ul></div>
+      <h3 class="sub" style="margin-top:44px">Проверьте себя</h3>
+      <div class="qs">
+        <details><summary>Что такое внешняя фрагментация и почему страничная память её избегает?</summary><p>Это дробление свободной памяти на мелкие участки, из-за которого не найти сплошной кусок нужного размера. При страничной организации непрерывность не нужна: любая страница помещается в любой свободный кадр.</p></details>
+        <details><summary>Из чего состоит виртуальный адрес и как он превращается в физический?</summary><p>Из номера страницы и смещения. MMU по таблице страниц заменяет номер страницы номером кадра, смещение остаётся тем же.</p></details>
+        <details><summary>Что такое ошибка страницы? Всегда ли это авария?</summary><p>Прерывание при обращении к странице, которой нет в ОЗУ. Если адрес допустим, ОС просто загружает страницу с диска, и программа продолжает работу. Авария (Segmentation fault) только когда адрес недопустим или нарушены права.</p></details>
+        <details><summary>Почему при нехватке памяти компьютер сильно тормозит?</summary><p>Страницы приходится постоянно читать с диска и записывать на него, а диск медленнее оперативной памяти в тысячи раз. Если это происходит непрерывно, наступает трэшинг.</p></details>
+        <details><summary>Чем LRU отличается от FIFO и почему LRU обычно лучше?</summary><p>FIFO вытесняет самую давнюю по времени загрузки страницу, LRU ту, к которой дольше всего не обращались. Из-за локальности обращений недавно использованные страницы вероятнее понадобятся снова.</p></details>
+        <details><summary>Чем VSZ отличается от RSS?</summary><p>VSZ это весь выделенный процессу виртуальный объём, RSS это та его часть, что сейчас реально находится в оперативной памяти.</p></details>
+      </div>
+    </section>
+    <footer>ЛЕКЦИЯ № 6 · ОПЕРАЦИОННЫЕ СИСТЕМЫ И СРЕДЫ</footer>
+  </main>
+</div>
+<script>(function(){/* ---- progress + toc ---- */
+  var bar=document.getElementById('bar');
+  function prog(){var h=document.documentElement;var m=h.scrollHeight-h.clientHeight;bar.style.transform='scaleX('+(m>0?Math.min(1,h.scrollTop/m):0)+')'}
+  addEventListener('scroll',prog,{passive:true});prog();
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('section.sec').forEach(function(s){io.observe(s)});
+  }
+  /* ---- generic tabs ---- */
+  [].forEach.call(document.querySelectorAll('.tabs[data-g]'),function(g){
+    var key=g.dataset.g,ts=[].slice.call(g.querySelectorAll('.tab'));
+    ts.forEach(function(t){t.addEventListener('click',function(){
+      ts.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+      [].forEach.call(document.querySelectorAll('.tp[data-g="'+key+'"]'),function(p){p.hidden=p.dataset.t!==t.dataset.t})})})});
+
+  /* ---- hero: CPU scheduler ---- */
+  var cv=document.getElementById('net'),cx=cv.getContext('2d'),W,H,L=[],dpr=Math.min(2,devicePixelRatio||1);
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var COL=['#6FE8D8','#FFA24D','#8FB2FF','#F28BC4','#B9E37A'];
+  var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  function build(){
+    var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=W<600?4:6,gap=Math.min(70,H/(n+1));L=[];
+    for(var i=0;i<n;i++){
+      var y=H*.12+i*((H*.76)/(n-1||1)),bl=[],x=-rnd()*200;
+      while(x<W+300){var w=40+rnd()*150;bl.push({x:x,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)});x+=w+6}
+      L.push({y:y,v:.35+rnd()*.5,bl:bl});
+    }
+  }
+  function draw(step){
+    cx.clearRect(0,0,W,H);
+    var bh=Math.min(34,H/(L.length*2.1));
+    L.forEach(function(l,li){
+      cx.fillStyle='rgba(120,160,230,.10)';cx.fillRect(0,l.y+bh/2-1,W,1);
+      l.bl.forEach(function(b){
+        if(step)b.x-=l.v;
+        cx.globalAlpha=.55;cx.fillStyle=COL[b.c];
+        cx.beginPath();cx.roundRect?cx.roundRect(b.x,l.y-bh/2+bh/2,b.w,bh,7):cx.rect(b.x,l.y,b.w,bh);cx.fill();
+        cx.globalAlpha=.9;cx.fillStyle='rgba(5,10,22,.85)';cx.font='500 11px JetBrains Mono, monospace';
+        if(b.w>46)cx.fillText('P'+b.id,b.x+10,l.y+bh/2+4+bh/2-bh/2);
+      });
+      cx.globalAlpha=1;
+      var last=l.bl[l.bl.length-1];
+      if(last.x+last.w<W+120){var w=40+rnd()*150;l.bl.push({x:last.x+last.w+6,w:w,c:Math.floor(rnd()*COL.length),id:1+Math.floor(rnd()*9)})}
+      while(l.bl.length&&l.bl[0].x+l.bl[0].w<-20)l.bl.shift();
+    });
+  }
+  var raf=0;
+  function loop(){draw(true);raf=requestAnimationFrame(loop)}
+  build();draw(false);
+  if(!reduce){
+    var vis=true;
+    if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;if(vis&&!raf)raf=requestAnimationFrame(loop);if(!vis){cancelAnimationFrame(raf);raf=0}}).observe(cv)}
+    raf=requestAnimationFrame(loop);
+  }
+  var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){build();draw(false)},150)});
+})();</script>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+function seg(id,items,cb,init){var g=$(id),bs=[];items.forEach(function(t,i){var b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',function(){sel(i)});g.appendChild(b);bs.push(b)});
+function sel(i){bs.forEach(function(b,k){b.setAttribute('aria-pressed',k===i)});cb(i)}sel(init||0)}
+function hex(n,w){var s=n.toString(16).toUpperCase();while(s.length<w)s='0'+s;return '0x'+s}
+
+/* ---------- address translation ---------- */
+var PT=[{k:'ram',f:5},{k:'ram',f:2},{k:'disk'},{k:'ram',f:7},{k:'none'},{k:'ram',f:0},{k:'disk'},{k:'ram',f:3}];
+var AD=[0x0123,0x1A40,0x2010,0x3FFF,0x4000,0x5008],ai=0;
+function aR(){var a=AD[ai],pg=a>>12,off=a&0xFFF,e=PT[pg];
+$('aT').innerHTML=PT.map(function(x,i){var c=x.k==='ram'?'ram':(x.k==='disk'?'disk':'none');var t=x.k==='ram'?'кадр '+x.f:(x.k==='disk'?'на диске':'не выдана');return '<div class="pte '+c+(i===pg?' cur':'')+'"><small>страница '+i+'</small>'+t+'</div>'}).join('');
+var r='<div><span>Виртуальный адрес</span>'+hex(a,4)+'</div><div><span>Номер страницы (старшие биты)</span>'+pg+'</div><div><span>Смещение (младшие 12 бит)</span>'+hex(off,3)+'</div>';
+var n=$('aN');
+if(e.k==='ram'){var p=e.f*4096+off;r+='<div class="r"><span>Физический адрес = кадр '+e.f+' × 4096 + смещение</span>'+hex(p,4)+'</div>';n.className='note verdict ok';n.innerHTML='<b>Успех.</b> Страница лежит в оперативной памяти, MMU сам заменил номер страницы номером кадра. ОС в этом не участвовала.'}
+else if(e.k==='disk'){r+='<div class="bad"><span>Результат</span>ошибка страницы (present = 0)</div>';n.className='note verdict bad';n.innerHTML='<b>Ошибка страницы.</b> Страница допустима, но лежит в подкачке. Ядро найдёт кадр, загрузит страницу с диска, обновит таблицу и повторит команду. Программа заметит только задержку.'}
+else{r+='<div class="bad"><span>Результат</span>нарушение доступа</div>';n.className='note verdict bad';n.innerHTML='<b>Segmentation fault.</b> Эта страница процессу не выдавалась. Ядро не будет её загружать, а завершит процесс.'}
+$('aR').innerHTML=r}
+var ab=$('aB');AD.forEach(function(a,i){var b=document.createElement('button');b.type='button';b.textContent=hex(a,4);b.addEventListener('click',function(){ai=i;[].forEach.call(ab.children,function(x,k){x.setAttribute('aria-pressed',k===i)});aR()});ab.appendChild(b)});
+ab.children[0].click();
+
+/* ---------- page replacement ---------- */
+var SQ=[[1,2,3,4,1,2,5,1,2,3,4,5],[7,0,1,2,0,3,0,4,2,3,0,3,2,1,2,0,1,7,0,1],[1,2,3,2,1,4,5,2,1,2,3,4,5,1]],
+    SN=['Билэди (12 обр.)','Классика (20 обр.)','Локальная (14 обр.)'],AN=['FIFO','LRU','OPT'];
+var qs=0,qf=3,qa=0;
+function sim(seq,n,alg){var fr=[],ld=[],lu=[],rows=[],faults=0;
+for(var t=0;t<seq.length;t++){var p=seq[t],idx=fr.indexOf(p),fault=idx<0,vict=null;
+if(fault){faults++;if(fr.length<n){fr.push(p);ld.push(t);lu.push(t)}else{var v=0;
+if(alg===0){for(var i=1;i<n;i++)if(ld[i]<ld[v])v=i}
+else if(alg===1){for(var i=1;i<n;i++)if(lu[i]<lu[v])v=i}
+else{var best=-1;for(var i=0;i<n;i++){var nx=seq.indexOf(fr[i],t+1);if(nx<0)nx=1e9+i;if(nx>best){best=nx;v=i}}}
+vict=fr[v];fr[v]=p;ld[v]=t;lu[v]=t}}else{lu[idx]=t}
+rows.push({p:p,fr:fr.slice(),fault:fault})}
+return {rows:rows,faults:faults}}
+function qR(){var seq=SQ[qs],r=sim(seq,qf,qa),h='<tr><th>Обращение</th>'+r.rows.map(function(x){return '<th>'+x.p+'</th>'}).join('')+'</tr>';
+for(var k=0;k<qf;k++){h+='<tr><td>Кадр '+(k+1)+'</td>'+r.rows.map(function(x){var v=x.fr[k];return v===undefined?'<td class="e">–</td>':'<td class="'+(v===x.p?(x.fault?'f':'h'):'')+'">'+v+'</td>'}).join('')+'</tr>'}
+h+='<tr class="flt"><td>Итог</td>'+r.rows.map(function(x){return x.fault?'<td class="n">ошибка</td>':'<td>попадание</td>'}).join('')+'</tr>';
+$('qT').innerHTML=h;
+$('qC').innerHTML=AN.map(function(n,i){var s=sim(seq,qf,i);return '<div class="'+(i===qa?'on':'')+'"><small>'+n+'</small><b>'+s.faults+'</b> <small style="display:inline">ошибок</small></div>'}).join('')}
+seg('qS',SN,function(i){qs=i;qR()},0);
+seg('qF',['3 кадра','4 кадра'],function(i){qf=i?4:3;qR()},0);
+seg('qA',AN,function(i){qa=i;qR()},0);
+})();
+</script>
+
+</body></html>
